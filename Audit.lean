@@ -5,6 +5,8 @@ import PermanentChord.Proof
 import PSDBlockLower.Proof
 import PauliNorm.Proof
 import TensorSymmetrization.Proof
+import PositiveStability.Proof
+import TreeLogConcavity.Proof
 import Lean.Util.CollectAxioms
 
 open Lean Elab Command
@@ -14,7 +16,7 @@ private lemmas, for axioms outside Lean's ordinary classical foundations. -/
 run_cmd do
   let env ← getEnv
   let allowed : List Name := [`propext, `Classical.choice, `Quot.sound]
-  let expected : List Name := [`NoncommutativeTrace.Proof, `WeightedJohnson.Proof, `EntropySeparatedBlocks.Proof, `PermanentChord.Proof, `PSDBlockLower.Proof, `PauliNorm.Proof, `TensorSymmetrization.Proof]
+  let expected : List Name := [`NoncommutativeTrace.Proof, `WeightedJohnson.Proof, `EntropySeparatedBlocks.Proof, `PermanentChord.Proof, `PSDBlockLower.Proof, `PauliNorm.Proof, `TensorSymmetrization.Proof, `PositiveStability.Proof, `TreeLogConcavity.Proof]
   let mut checked : Nat := 0
   let mut seen : List Name := []
   for (name, info) in env.constants.toList do

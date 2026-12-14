@@ -9,6 +9,8 @@
 | [A lower bound for positive semidefinite blocks](PSDBlockLower/README.md) | [English](PSDBlockLower/solution.en.md) [（日本語）](PSDBlockLower/solution.ja.md) | [Proof.lean](PSDBlockLower/Proof.lean) |
 | [Pauli norm and ordered diagonals](PauliNorm/README.md) | [English](PauliNorm/solution.en.md) [（日本語）](PauliNorm/solution.ja.md) | [Proof.lean](PauliNorm/Proof.lean) |
 | [Tensor symmetrization and trace inequalities](TensorSymmetrization/README.md) | [English](TensorSymmetrization/solution.en.md) [（日本語）](TensorSymmetrization/solution.ja.md) | [Proof.lean](TensorSymmetrization/Proof.lean) |
+| [Positive stability and a spectral counterexample](PositiveStability/README.md) | [English](PositiveStability/solution.en.md) [（日本語）](PositiveStability/solution.ja.md) | [Proof.lean](PositiveStability/Proof.lean) |
+| [Log-concavity of tree independence polynomials](TreeLogConcavity/README.md) | [English](TreeLogConcavity/solution.en.md) [（日本語）](TreeLogConcavity/solution.ja.md) | [Proof.lean](TreeLogConcavity/Proof.lean) |
 
 ## Verify / 検証
 
@@ -22,6 +24,6 @@ To check just one file, for example:
 
     lake env lean WeightedJohnson/Proof.lean
 
-Verified with Lean 4.19.0 in the current layout. `Audit.lean` checked 372 project theorems and found no axioms beyond `propext`, `Classical.choice`, and `Quot.sound`.
+Verified with Lean 4.19.0 in the current layout. `Audit.lean` checked 630 project theorems and found no axioms beyond `propext`, `Classical.choice`, and `Quot.sound`.
 
-現在の構成で Lean 4.19.0 のビルドを確認済みです。`Audit.lean` で372件の定理を検査し、`propext`、`Classical.choice`、`Quot.sound` 以外の公理への依存はありませんでした。
+現在の構成で Lean 4.19.0 のビルドを確認済みです。`Audit.lean` で630件の定理を検査し、`propext`、`Classical.choice`、`Quot.sound` 以外の公理への依存はありませんでした。

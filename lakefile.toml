@@ -1,5 +1,5 @@
 name = "MathResearchProject"
-defaultTargets = ["NoncommutativeTrace", "WeightedJohnson", "EntropySeparatedBlocks"]
+defaultTargets = ["NoncommutativeTrace", "WeightedJohnson", "EntropySeparatedBlocks", "PermanentChord", "PSDBlockLower", "PauliNorm", "TensorSymmetrization"]
 
 [[require]]
 name = "mathlib"
@@ -17,3 +17,19 @@ roots = ["WeightedJohnson.Proof"]
 [[lean_lib]]
 name = "EntropySeparatedBlocks"
 roots = ["EntropySeparatedBlocks.Proof"]
+
+[[lean_lib]]
+name = "PermanentChord"
+roots = ["PermanentChord.Proof"]
+
+[[lean_lib]]
+name = "PSDBlockLower"
+roots = ["PSDBlockLower.Proof"]
+
+[[lean_lib]]
+name = "PauliNorm"
+roots = ["PauliNorm.Proof"]
+
+[[lean_lib]]
+name = "TensorSymmetrization"
+roots = ["TensorSymmetrization.Proof"]

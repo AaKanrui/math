@@ -5,6 +5,10 @@
 | [Noncommutative trace](NoncommutativeTrace/README.md) | [English](NoncommutativeTrace/solution.en.md) [（日本語）](NoncommutativeTrace/solution.ja.md) | [Proof.lean](NoncommutativeTrace/Proof.lean) |
 | [Weighted Johnson graph](WeightedJohnson/README.md) | [English](WeightedJohnson/solution.en.md) [（日本語）](WeightedJohnson/solution.ja.md) | [Proof.lean](WeightedJohnson/Proof.lean) |
 | [Entropy of separated blocks](EntropySeparatedBlocks/README.md) | [English](EntropySeparatedBlocks/solution.en.md) [（日本語）](EntropySeparatedBlocks/solution.ja.md) | [Proof.lean](EntropySeparatedBlocks/Proof.lean) |
+| [A chord inequality for the permanent](PermanentChord/README.md) | [English](PermanentChord/solution.en.md) [（日本語）](PermanentChord/solution.ja.md) | [Proof.lean](PermanentChord/Proof.lean) |
+| [A lower bound for positive semidefinite blocks](PSDBlockLower/README.md) | [English](PSDBlockLower/solution.en.md) [（日本語）](PSDBlockLower/solution.ja.md) | [Proof.lean](PSDBlockLower/Proof.lean) |
+| [Pauli norm and ordered diagonals](PauliNorm/README.md) | [English](PauliNorm/solution.en.md) [（日本語）](PauliNorm/solution.ja.md) | [Proof.lean](PauliNorm/Proof.lean) |
+| [Tensor symmetrization and trace inequalities](TensorSymmetrization/README.md) | [English](TensorSymmetrization/solution.en.md) [（日本語）](TensorSymmetrization/solution.ja.md) | [Proof.lean](TensorSymmetrization/Proof.lean) |
 
 ## Verify / 検証
 
@@ -18,6 +22,6 @@ To check just one file, for example:
 
     lake env lean WeightedJohnson/Proof.lean
 
-Verified with Lean 4.19.0 in the current layout. `Audit.lean` checked 143 project theorems and found no axioms beyond `propext`, `Classical.choice`, and `Quot.sound`.
+Verified with Lean 4.19.0 in the current layout. `Audit.lean` checked 372 project theorems and found no axioms beyond `propext`, `Classical.choice`, and `Quot.sound`.
 
-現在の構成で Lean 4.19.0 のビルドを確認済みです。`Audit.lean` で143件の定理を検査し、`propext`、`Classical.choice`、`Quot.sound` 以外の公理への依存はありませんでした。
+現在の構成で Lean 4.19.0 のビルドを確認済みです。`Audit.lean` で372件の定理を検査し、`propext`、`Classical.choice`、`Quot.sound` 以外の公理への依存はありませんでした。

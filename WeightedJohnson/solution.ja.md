@@ -44,13 +44,25 @@ $\delta=k\ell/n-\langle f,Af\rangle$ とする。
 
 ### 補題：スター交換のギャップ
 
-$L_h$ の最小非零固有値は少なくとも1。これを見るには、$m$ 個の点上の順位 $r-1,r$ の包含行列 $E_r$ と通常のJohnsonラプラシアン $J_r$ をとる。成分を数えると
+中心 $h$ と点 $i$ を入れ替える互換を $\tau_i=(h\,i)$ と書く。$\tau_h$ は恒等置換とする。$k$ 元部分集合の上の実数値関数 $z$ に対し、平均を $\mu$ として
 
 ```math
- E_r^*E_r=r(m-r+1)I-J_r,\qquad E_rE_r^*=r(m-r+1)I-J_{r-1}.
+(Pz)(S)=\sum_i z(\tau_i S)-\mu
 ```
 
-$E_r,E_r^*$ は平均ゼロの部分空間を保ち、そこでも特異値が対応する。順位1が完全グラフであることから帰納的に $J_r$ の中心化ギャップは少なくとも $m$（最上位の一点空間には非零の中心化ベクトルがない）。次に $h$ を含む／含まない集合に分けると、$m=n-1,r=k$ の包含行列を使って、$L_h$ の対角ブロックは $\ell I,kI$、非対角は $-E_k,-E_k^*$。各ブロックで定数の部分の固有値は $0,n$。両ブロックの平均ゼロ部分では $\|E_k\|^2\le(k-1)(\ell-1)$。$k=1$ または $\ell=1$ なら片方の中心化空間が零で制限した包含行列は零。いずれもCauchy–Schwarzで中心化部分の $L_h-I$ は半正定値となる。従って各エネルギーが $1-|\langle\Phi,f\rangle|^2$ を下から押さえ、$\sum_hu_h^2=1$ で主張を得る。
+とおく。互換は自分自身が逆写像で、平均への射影も対称なので、$P$ は対称である。固有値の上限が $n-1$ であることを示そう。仮に $Pz=\lambda z$、$\lambda>n-1$、$z\ne0$ とする。
+
+中心以外の2点 $i,j$ を選び、$\sigma=(i\,j)$ として差 $d(S)=z(S)-z(\sigma S)$ を見る。$\sigma$ で共役をとると $\tau_a$ が並べ替わるだけだから、$\lambda d(S)=\sum_a d(\tau_a S)$。ここで**右辺には必ずゼロの項がある**。$i,j$ がともに $S$ に入るか、ともに入らないなら $a=h$ でよい。片方だけが入るなら、$h$ と所属の異なる方を $h$ と交換すれば両者の所属がそろう。従って $d$ が正の最大値 $M$ をとると $\lambda M\le(n-1)M$ となり矛盾する。$d(\sigma S)=-d(S)$ なので $d=0$ である。
+
+では、中心を含む互換 $\tau_j$ はどうか。$(Pz)(\tau_j S)$ の和では $h,j$ の項が入れ替わる。残りの項は $\tau_a\tau_j=(a\,j)\tau_a$ と、いま示した不変性により変わらない。従って $z$ はすべての互換で不変となる。どの $k$ 元部分集合からも差集合の点を順に交換して別の任意の $k$ 元部分集合に移れるから、$z$ は定数である。しかし定数上では $P$ は $n-1$ 倍として作用する。
+
+これで $\sum_S z(S)(Pz)(S)\le(n-1)\sum_S z(S)^2$ が分かった。左辺を展開すると、$E_h$ をスターの無向辺集合として
+
+```math
+n\sum_S z(S)^2-\sum_{\{S,T\}\in E_h}(z(S)-z(T))^2-\mu\sum_S z(S)
+```
+
+となる。つまりスターのエネルギーは $\sum_S(z(S)-\mu)^2$ 以上である。$x$ の実部と虚部に適用して足し、重み $u_h^2$ で平均すれば主張が従う。
 
 一つの重み $u_h=0$、他を $1/\sqrt{n-1}$ とし、$h$ を含まない集合で $x_S=1$、含む集合で $x_S=-k/\ell$ とする。各ブロックの単位二乗ノルムあたりの損失は $k^2/[n(n-1)]$ と $\ell^2/[n(n-1)]$。ブロックの割合は $\ell/n$、$k/n$。全頂点数で割った損失は $k^2/[n(n-1)]$、同じく中心化二乗ノルムは $k/\ell$ なので、比は $k\ell/[n(n-1)]$。つまり一般の最良定数は $k\ell/n^2$ と $k\ell/[n(n-1)]$ の間で、差は倍率 $n/(n-1)$ に収まる。なおこの障害例のベクトルそのものは中心化していない。
 
@@ -69,7 +81,16 @@ $k=1$ では最良は $1/n$。$n=2$ は行列の非対角成分が $u_1u_2$ で�
 
 1. スターのエネルギー $\sum_j|y_i-y_j|^2=X_0+n|y_i|^2$ より、第1項は $(n-1)(X_0+nT)$。
 2. 第2項は $2(n-1)$ 倍の重み付き完全グラフのエネルギーで、少なくとも $2(n-1)SrX_0$。$u=r\mathbf1+v$ と書き、$\left|\sum v_iy_i\right|^2\le(\sum v_i)\sum v_i|y_i|^2\le S\sum v_i|y_i|^2$ を使う。
-3. 残差の配列 $u_j((n-1)x_i+x_j)-u_i((n-1)x_j+x_i)$ を外積とみなす。$\mathbf1$ に直交する部分への射影では $(n-1)y\wedge u$ の射影だけが残る。Gramの行列式より第3項は $(n-1)^2(VX_0-|H_0|^2)$ 以上。
+3. 残差の二乗和は分散を使って直接計算できる。$z_i=n\mu u_i+u_i y_i-(n-1)S y_i/n$ とおいて展開すると、
+
+```math
+\begin{aligned}
+&\sum_{i<j}|u_j((n-1)x_i+x_j)-u_i((n-1)x_j+x_i)|^2\\
+&\quad=(n-1)^2(VX_0-|H_0|^2)+n\sum_i|z_i|^2-\left|\sum_i z_i\right|^2 .
+\end{aligned}
+```
+
+右辺の最後の二項の和はCauchy–Schwarzで非負。したがって第3項は、グラム行列式に $(n-1)^2$ を掛けた $(n-1)^2(VX_0-|H_0|^2)$ 以上である。
 
 Cauchy–Schwarzで $|H_0|^2\le VX_0$。さらに実部・虚部それぞれで、重み付き和と逆符号の項を捨て、同符号側の高々 $n-1$ 個にCauchy–Schwarzを使えば $|H_0|^2\le(n-1)T$。二つを合わせると $nT+(n-1)(VX_0-|H_0|^2)\ge nVX_0/(n-1)$。また最小重みの点を除いて $(S-r)^2\le(n-1)(1-r^2)$ を使うと $nV+2(n-1)Sr\ge1$。三項を合わせて $n^2\delta\ge nX_0$。先のゼロ重みの例が一致するので最良値となる。補集合を取れば $\ell=1$ も同様。
 
@@ -77,7 +98,7 @@ Cauchy–Schwarzで $|H_0|^2\le VX_0$。さらに実部・虚部それぞれで�
 
 ## Leanで検証した範囲
 
-[Proof.lean](Proof.lean)：`WeightedJohnson.bound`、`WeightedJohnson.extremizers`、`WeightedJohnson.stability`、`WeightedJohnson.equality_vector` は元のJohnson族の最大化と重みの安定性。ベクトルの定理は `MathResearch.JohnsonStability.edge` と `MathResearch.JohnsonStability.singleton_finish` が辺の比較と端の順位の最後の代数を検証し、スターのギャップと外積への移行は本文で示す。
+[Proof.lean](Proof.lean)：`WeightedJohnson.bound`、`WeightedJohnson.extremizers`、`WeightedJohnson.stability`、`WeightedJohnson.equality_vector` は元のJohnson族の最大化と重みの安定性。`MathResearch.JohnsonStability` の `rank_one` と `rank_co_one` は、両端の順位で複素重みの Johnson グラフの二次形式に対し、係数 $1/n$ の評価を証明する。上の分散の恒等式を実数で示し、実部と虚部を足し合わせた。`singleton_sharp` は、大きさ1の部分集合を各点と同一視して、中心化後も零にならない実数の等号例を構成する。一般の順位では `Star.starGap` が互換を使って無重みのギャップを証明し、`vector_stability` が位相の除去と平方和を組み合わせて、任意の複素ベクトルに対する評価を与える。`one_hole_witness` は、重みを一つだけゼロにした例で最良定数の上界を示す。本文のベクトルを $\ell$ 倍し、交換を両方向から数えて各ブロックの大きさを求め、中心化後の二乗ノルムが正であることも確かめている。
 
 ## 記録にある着想
 

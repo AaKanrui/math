@@ -58,9 +58,24 @@ Both terms are nonnegative, so every optimizer must allocate masses exactly as i
 
 On a contiguous ternary alphabet, [Kovačević's ternary theorem](https://doi.org/10.1016/j.spl.2026.110867) allows every summand to take the interior value. The separated-block criterion here applies to larger alphabets and to noncontiguous supports.
 
+### One base coin: an elementary alternative
+
+For $r=1$ it suffices to bound the entropy of two coins. Let $(a,b,c)$ be the probabilities of zero, one and two successes with independent biases $s,t$. Put $d=c-a=s+t-1$. Then $d^2/2-(1/2-b)=(s-t)^2/2\ge 0$. Compare this law with a binomial of parameter $1/2+d/4$, rather than with the fair binomial directly. The tangent inequality for $-x\log x$ gives
+
+```math
+H(a,b,c)\le (2-b)\log 2-
+\bigl((1-d)\log(1-d/2)+(1+d)\log(1+d/2)\bigr).
+```
+
+Using $\log x\ge1-1/x$ bounds the parenthesis below by $2d^2/(4-d^2)\ge d^2/2$. This absorbs $(1/2-b)\log 2$, leaving $H(a,b,c)\le(3/2)\log 2=h_2$.
+
 ## Lean verification map
 
-[Proof.lean](Proof.lean): `Research.Entropy.fixed_coin_max` treats the finite fixed-fair-coin law; `Research.EntropyBlocks.gap_identity`, `equality`, and `exact_max` check the general finite-score optimization given caps. The identification of the probabilistic blocks and the Shepp–Olkin argument are in the prose.
+[Proof.lean](Proof.lean) represents the count of successes by `Research.Entropy.Count`: start at zero and convolve once per independent coin. A block has lower site $w_i$, mass $p_i$ and conditional upper-site probability $z_i$ (zero for a singleton). Its possible outputs are $w_i+mj$, with $0\le j\le r$ for a singleton and $0\le j\le r+1$ for a pair. `Layout.Separated` requires an equality of two such integers to force the same block. `Layout.convolution` expands the law on integers, `Layout.probability` checks its support, nonnegativity and total mass, and `Layout.decomposition` proves the entropy formula even for empty-mass blocks. The gap and equality criteria are `Research.EntropyBlocks.gap_identity` and `equality`.
+
+For fair base coins, `Research.Entropy.Layout.fixed_max` proves the maximum over every block mass and every split, for arbitrary separated layouts. `Layout.joint_max` also varies the base coins. It takes two explicit hypotheses, `CountBound r` and `CountBound (r+1)`: at each of those sizes the fair binomial maximizes the entropy of a sum of independent coins. The deduction of these bounds from Shepp–Olkin above is on paper, not an axiom in Lean.
+
+For $r=0$ and $r=1$, the hypotheses of `Layout.joint_max` are themselves proved in Lean by `count_bound_zero`, `count_bound_one` and `count_bound_two` in `Research.Entropy`. This gives the joint maximum for these two cases without using Shepp–Olkin.
 
 ## Where the idea came from
 

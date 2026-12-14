@@ -44,66 +44,94 @@ The largest possible $\sqrt{x}\,q/(x+q)$ is $\sqrt q/2$, attained at $x=q$. Thus
 
 ## Proof, part A: turn operators into one-row inequalities
 
-Compress to the support of $C$: the powers of $X$ and $Y$ vanish on its kernel, and only the compression of $B$ contributes. On a nonzero support, $C$ is invertible, $C^2=X+Y$ and $B=C^{-1}YC^{-1}$ (here $B$ denotes its compression).
-
-For a unit $X$-eigenvector $e$ with eigenvalue $x$, set $q=\langle e,Ye\rangle$, $a=\langle e,Be\rangle$, and $r=\langle e,C^{-1}e\rangle$. In the spectral distribution of $C^2$ induced by $e$, Jensen applied to $t\mapsto t^{-1/2}$ gives $r\ge1/\sqrt{x+q}$. The $e$-diagonal entry of $C^{-1}(X+Y)C^{-1}=I$ gives $xr^2+a\le1$; all the other eigenvectors of $X$ contribute nonnegative terms. Therefore
+Let $e$ be a unit eigenvector of $X$ with eigenvalue $x$. Write $q=\langle e,Ye\rangle$ and $b=\langle e,Be\rangle$. The case $x=0$ contributes zero to both traces, so take $x>0$. Put
 
 ```math
- (x+q)a\le q.
+w=ACe,\qquad c=\langle e,Ce\rangle,\qquad d=\operatorname{Re}\langle e,ACe\rangle.
 ```
 
-Now let $y$ denote a draw from the $Y$-spectrum with probabilities $|\langle e,v_j\rangle|^2$ in a $Y$-eigenbasis. The corresponding trace terms are $x^{1+s}a$ and $x\,\mathbb E y^s$, with $q=\mathbb E y$. A sufficient comparison, for each row, is $x^s q/(x+q)\le\mathbb E y^s$.
-
-## Proof, part B: show the half exponent governs the full range
-
-Assume the spectrum of the compressed $Y$ is contained in $[m,M]$, with $m>0$, and put $R=M/m$. On each row it is sufficient that
+We have $Cw=xe$ and $C^2=X+Y$. Apply Cauchy–Schwarz to the real bilinear forms $(u,v)\mapsto\operatorname{Re}\langle u,Pv\rangle$ for $P=I,C,A$, respectively:
 
 ```math
-\mathbb E[y^s]/q^s \ge s^s (1-s)^{1-s}.
+c^2\le x+q,\qquad x^2\le cxd,\qquad d^2\le (1-b)x.
 ```
 
-The maximum of $x^s q/(x+q)$ over $x\ge0$ is the right-hand side times $q^s$: differentiate in $x/q$ to find the maximizer $x/q=s/(1-s)$.
-
-Rescale $m$ to one. The case $R=1$ is immediate. For $R>1$, the concave chord bound reduces the minimum over laws on $[1,R]$ to minimizing $(\alpha+\beta q)/q^s$, where $\alpha=(R-R^s)/(R-1)$ and $\beta=(R^s-1)/(R-1)$. At each $q$, the endpoint mixture attains the chord. The minimizing mean is $q_*=s\alpha/((1-s)\beta)$. It lies in $[1,R]$ by weighted AM–GM: $sR+1-s\ge R^s$ and $(1-s)R+s\ge R^{1-s}$. The minimum is
+Indeed, use the pairs $(e,Ce)$, $(e,w)$, and $(e,Ce)$; the middle estimate uses $\langle w,Cw\rangle=xd$. Since $x>0$, we get $x\le cd$ and then $x^2\le (x+q)(1-b)x$. Hence
 
 ```math
-J(s)=\frac{1}{R-1}\left(\frac{R-R^s}{1-s}\right)^{1-s}\left(\frac{R^s-1}{s}\right)^s.
+(x+q)b\le q.
 ```
 
-Write $a_0=(\log R)/2$ and $f(t)=t\log(\sinh(a_0t)/(a_0t))$, extended analytically at $t=0$. Then $D(s)=-\log J(s)=f(1)-f(s)-f(1-s)$. We show
+No inverse of $C$ is needed. In an orthonormal eigenbasis $(v_j)$ of $Y$ with eigenvalues $y_j$, use weights $|\langle e,v_j\rangle|^2$. They sum to one. Any $v_j$ with $y_j$ outside the band lies in $\ker C$, since $Y$ vanishes there and its restriction to the orthogonal complement has spectrum in the band. Such a vector has zero weight because $Xv_j=0$ and $x>0$. Thus the associated random variable $y$ lies in $[m,M]$ almost surely, with mean $q\ge m>0$.
+
+The two traces contribute $x^{1+s}b$ and $x\,\mathbb E[y^s]$ on this row. It therefore suffices to prove
 
 ```math
-D(s)\le4s(1-s)D(1/2),\qquad D(1/2)=\log\cosh(a_0/2).
+\frac{x^s q}{x+q}\le\mathbb E[y^s].
 ```
 
-The derivative check below gives $f^{(4)}\le0$ and hence $D^{(4)}\ge0$. Set $d(z)=D((1-z)/2)$. This is even with $d^{(4)}\ge0$, so $d'''(z)\ge0$ and $d''$ increases for $0\le z\le1$. Since $d'(0)=0$, it follows that $zd''(z)-d'(z)\ge0$. Differentiating twice gives convexity of $w\mapsto d(\sqrt w)$, so its chord from zero to one bounds it above. Because $D(0)=0$, this gives the displayed inequality.
+## Proof, part B: one interval works for every exponent
 
-For the binary entropy $H(s)=-s\log s-(1-s)\log(1-s)$, the fourth derivative has the opposite sign. The same argument with the inequalities reversed gives $H(s)\ge4s(1-s)\log 2$, by continuity at the endpoints. Thus $D(s)\le H(s)$ for all $s$ whenever $\log\cosh((\log R)/4)\le\log2$, equivalently $R\le(2+\sqrt3)^4$.
-
-For larger $R$, take $s=1/2$ and the endpoint mixture with $q=\sqrt R$. Then $J(1/2)<1/2$, and setting $x=q$ shows failure of the scalar sufficient criterion. This does not show that actual matrices saturate the harmonic bound and violate the inequality.
-
-## Scope of the row test
-
-The spectral condition $M/m\le 97+56\sqrt3$ on $\operatorname{supp} C$ is sharp for the row-by-row inequality $x^s q/(x+q)\le\mathbb E y^s$, which fails beyond that ratio for an endpoint mixture at $s=1/2$. This obstructs only the scalar reduction, not the matrix inequality itself: when $Y$ has only two distinct eigenvalues on $\operatorname{supp} C$, a separate matrix argument handles arbitrary spectral spread.
-
-## Derivative check
-
-To verify $f^{(4)}\le0$, write $g(z)=z\log(\sinh z/z)$. Differentiation gives
+Divide $x,q,y$ by $m$ and enlarge the normalized interval to $[1,R]$, where
 
 ```math
--\tfrac12 g^{(4)}(z)z^3\sinh^4 z
-=\sinh^4 z-2z^3\sinh(2z)+z^4\bigl(\cosh(2z)+2\bigr).
+R=(2+\sqrt3)^4=97+56\sqrt3,\qquad a=\tfrac12\log R,\qquad \cosh(a/2)=2.
 ```
 
-The expansion is even. Through degree six the coefficients vanish: at degrees four and six, respectively, their contributions are $1-4+3$ and $2/3-8/3+2$. For each degree $2n\ge8$, the coefficient from $z^4\cosh(2z)$ exceeds the magnitude of the negative contribution by the factor $(2n-3)/4>1$. The remaining term $\sinh^4 z$ has nonnegative coefficients. The expression is therefore positive for $z>0$. Scaling from $g$ to $f$ preserves the derivative sign.
+Set $t=1-s$. The chord of $y^s$ on this interval gives $\mathbb E[y^s]\ge\alpha+\beta q$, with
+
+```math
+\alpha=\frac{R-R^s}{R-1}=\frac{e^{as}\sinh(at)}{\sinh a},\qquad
+\beta=\frac{R^s-1}{R-1}=\frac{e^{-at}\sinh(as)}{\sinh a}.
+```
+
+Weighted AM–GM, applied to $x+q$ and then $\alpha+\beta q$, yields
+
+```math
+\frac{x^s q}{x+q}\le s^s t^t q^s,\qquad
+\alpha+\beta q\ge\frac{\alpha^t\beta^s}{t^t s^s}\,q^s.
+```
+
+It suffices that $t\log\alpha+s\log\beta\ge2(s\log s+t\log t)$. Substitution cancels the exponential factors. Equivalently, we need
+
+```math
+D(s):=F(s)+F(1-s)-\log\sinh a\ge0,\qquad
+F(u)=u\log\frac{\sinh(au)}{u^2},\quad F(0)=0.
+```
+
+The extension is continuous since $\sinh(au)/u\to a$ and $u\log u\to0$ as $u\downarrow0$. We have $D(1)=0$ and $D(1/2)=0$, the latter because $\sinh a=4\sinh(a/2)$. Symmetry gives $D'(1/2)=0$.
+
+For $u>0$, set $z=au$. Differentiating four times and completing a square gives
+
+```math
+\begin{aligned}
+-u^3\sinh^4 z\,F^{(4)}(u)
+&=4z^2(z\cosh z-\sinh z)^2\\
+&\quad+4\sinh^2 z\,(\sinh^2 z-z^2)+2z^4\ge0.
+\end{aligned}
+```
+
+Here $\sinh z\ge z$. Thus $F'''$ is nonincreasing and $D'''(s)=F'''(s)-F'''(1-s)\le0$ for $1/2\le s<1$. In particular, $D''$ is nonincreasing there.
+
+If $D(s)<0$ for some $1/2<s<1$, the mean value theorem on $[1/2,s]$ and $[s,1]$ gives $1/2<p<s<r<1$ with $D'(p)<0<D'(r)$. Applying it again on $[1/2,p]$ and $[p,r]$ gives a negative value of $D''$ followed by a positive one, a contradiction. Symmetry covers the other half. This proves the row comparison, and summing proves the theorem.
+
+## Sharpness of the row test
+
+Let $u=\sqrt m$, $v=\sqrt M$. Above the stated cutoff, $(u+v)^2>16uv$. Give $u^2,v^2$ probabilities $v/(u+v),u/(u+v)$, respectively. Then $q=uv$, and for $s=1/2$ and $x=q$,
+
+```math
+\mathbb E\sqrt y=\frac{2uv}{u+v}<\frac{\sqrt{uv}}{2}=\frac{\sqrt{x}\,q}{x+q}.
+```
+
+This disproves the scalar test, not the matrix inequality: no realization of the extremal scalar data by matrices is asserted.
 
 ## Lean verification map
 
-[Proof.lean](Proof.lean): `bounded_spread16`, `half_spread`, `half_window_iff`, `half_window_obstruction`. These verify finite-array inequalities and the scalar obstruction only. The operator bridge and the all-exponent sharp-window proof are in the prose.
+[Proof.lean](Proof.lean) proves the full theorem as `trace_inequality`. `spow` defines spectral powers, and `SupportedBand` allows eigenvectors in the kernel of $C$ outside the band. `matrix_of_row_test` supplies the operator reduction. `window_all` and `row_test_sharp` establish the upper bound for all exponents; `row_test_failure` proves failure of the scalar test above it on two atoms. The original question without the spectral condition remains open in this work.
 
 ## Where the idea came from
 
-The substitution $X=CAC$, $Y=CBC$, and $C=(X+Y)^{1/2}$ appears in [Joseph Van Name’s comments on the original question](https://mathoverflow.net/questions/431996/a-matrix-inequality). An earlier two-eigenvalue argument expanded in the eigenbases, applied weighted AM–GM, and used the fact that $y^s$ agrees with an affine function on two points. An initial cyclic-rearrangement error was later replaced by an operator-norm bound. Extending to arbitrary spectra led to optimizing the row comparison over endpoint mixtures. The exact threshold $97+56\sqrt3$ came first; the factor-16 all-exponent array bound was formalized in Lean afterward.
+The substitution $X=CAC$, $Y=CBC$, and $C=(X+Y)^{1/2}$ appears in [Joseph Van Name’s comments on the original question](https://mathoverflow.net/questions/431996/a-matrix-inequality). An earlier two-eigenvalue argument expanded in the eigenbases, applied weighted AM–GM, and used the fact that $y^s$ agrees with an affine function on two points. An initial cyclic-rearrangement error was later replaced by an operator-norm bound. Extending to arbitrary spectra led to optimizing the row comparison over endpoint mixtures. The exact threshold $97+56\sqrt3$ came first; the factor-16 all-exponent array bound was formalized in Lean afterward. The proof above uses a later simplification for formalization: three Cauchy–Schwarz bounds avoid matrix inversion, and combining the two logarithmic terms gives a direct fourth-derivative sign check.
 
 ## References
 

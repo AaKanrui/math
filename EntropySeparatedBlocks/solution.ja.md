@@ -58,9 +58,24 @@ $W\in\{0,\dots,m\}$ なら $a=m-1,b=1$。公平なコインを最初から仮定
 
 上の恒等式は最大値だけでなく、塊への確率配分のズレと各塊の内部エントロピーの不足を二つの非負項に分離する。連続した三値アルファベットで全変数が中間値を取れる場合は、[Kovačević の三値定理](https://doi.org/10.1016/j.spl.2026.110867) がある。
 
+### 元のコインが一枚なら初等的に証明できる
+
+$r=1$ の場合、二枚のコインの上界だけが問題になる。表の確率が $s,t$ の独立なコインを投げ、表が 0、1、2 枚出る確率を順に $a,b,c$ とする。$d=c-a=s+t-1$ と置くと $d^2/2-(1/2-b)=(s-t)^2/2\ge 0$。公平な二項分布と直接比べる代わりに、表の確率を $1/2+d/4$ にずらした二項分布を取る。その各成分で $-x\log x$ に接線を引くと
+
+```math
+H(a,b,c)\le (2-b)\log 2-
+\bigl((1-d)\log(1-d/2)+(1+d)\log(1+d/2)\bigr).
+```
+
+$\log x\ge1-1/x$ を使うと括弧内は $2d^2/(4-d^2)$ 以上で、従って $d^2/2$ 以上になる。これは $(1/2-b)\log 2$ 以上なので、$H(a,b,c)\le(3/2)\log 2=h_2$ が従う。
+
 ## Leanで検証した範囲
 
-[Proof.lean](Proof.lean)：`Research.Entropy.fixed_coin_max` は公平なコインを固定した有限分布。`Research.EntropyBlocks.gap_identity`、`equality`、`exact_max` は条件付き上限を与えた一般の有限スコア最適化。確率変数から塊を同定する議論とShepp–Olkinの適用は本文。
+[Proof.lean](Proof.lean) の `Research.Entropy.Count` では、0 に集中する分布から出発し、独立なコインを一枚ずつ畳み込んで表の枚数の分布を作る。塊 $i$ の下端を $w_i$、塊の確率を $p_i$、その中で上端を選ぶ条件付き確率を $z_i$ とする。単独点なら $z_i=0$ とする。出力は $w_i+mj$ で、単独点なら $0\le j\le r$、二点なら $0\le j\le r+1$。`Layout.Separated` は、同じ整数を出力できる塊が二つないという条件である。`Layout.convolution` が整数上の分布を展開し、`Layout.probability` が台・非負性・総和を、`Layout.decomposition` が確率 0 の塊を含むエントロピーの分解を検証する。最大値との差と等号条件は `Research.EntropyBlocks.gap_identity` と `equality` に対応する。
+
+元の $r$ 枚が公平な場合、`Research.Entropy.Layout.fixed_max` が任意の分離した配置について、塊への確率配分と各塊の内部での配分を同時に最適化する。元のコインの偏りも動かす `Layout.joint_max` には、`CountBound r` と `CountBound (r+1)` という二つの仮定がある。枚数が $r$ 枚と $r+1$ 枚のそれぞれで、独立なコインの表の枚数のエントロピーは公平なときに最大になる、という主張である。Shepp–Olkin の定理からこの上界を導く部分は本文で証明し、Lean では公理として追加していない。
+
+$r=0,1$ では `Layout.joint_max` の仮定そのものを `Research.Entropy` の `count_bound_zero`、`count_bound_one`、`count_bound_two` で証明しており、Shepp–Olkin の定理を使わずに偏りも含めた最大値が得られる。
 
 ## 記録にある着想
 

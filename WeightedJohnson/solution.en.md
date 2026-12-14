@@ -52,23 +52,27 @@ The cross term of an edge is $-2u_i u_j\operatorname{Re}(\overline{x_S}x_T)$ sin
 
 #### The star-exchange gap
 
-Each unnormalized star-exchange Laplacian has gap at least one. Let $J_r$ be the ordinary Johnson Laplacian on the $r$-subsets of $m$ sites and $E_r$ the incidence matrix from the $r$-sets to the $(r-1)$-sets. Counting overlaps gives
+Fix the center $h$ and write $\tau_i=(h\,i)$, with $\tau_h$ the identity. For a real function $z$ on the slice let $\mu$ be its mean and set
 
 ```math
-E_r^*E_r=r(m-r+1)I-J_r,\qquad E_rE_r^*=r(m-r+1)I-J_{r-1}.
+(Pz)(S)=\sum_i z(\tau_i S)-\mu.
 ```
 
-The Johnson gap on centered functions is at least $m$: start at $r=1$ with the complete graph. For $2\le r<m$, incidence preserves centered subspaces and the two products share the largest singular-value square there. At $r=m$ the centered space is zero.
+Each swap is an involution and subtracting the mean is a symmetric operation, so $P$ is symmetric. We show that no eigenvalue exceeds $n-1$. Suppose instead that $Pz=\lambda z$ with $\lambda>n-1$ and $z\ne0$.
 
-Split the star-exchange graph by whether the subset contains the center $h$, and take $m=n-1$, $r=k$. The diagonal blocks are $\ell I,kI$, and the off-diagonal blocks are $-E_k,-E_k^*$. On blockwise constants the eigenvalues are $0,n$. On the separately centered spaces the incidence norm is at most $\sqrt{(k-1)(\ell-1)}$ by the ordinary Johnson gap at rank $k-1$ when $k,\ell>1$. If either rank parameter is one, one centered space vanishes and the restricted map is zero. The quadratic form of the star Laplacian minus identity is thus nonnegative on centered vectors; on the separately centered blocks use Cauchy–Schwarz and the square
+Pick $i,j\ne h$. For $\sigma=(i\,j)$ put $d(S)=z(S)-z(\sigma S)$. Since conjugation by $\sigma$ permutes the star swaps, $\lambda d(S)=\sum_a d(\tau_a S)$. **At least one summand is zero.** If $i,j$ have the same membership in $S$, take $a=h$. Otherwise swap $h$ with the one whose membership differs from that of $h$. Now $i,j$ agree. A positive maximum $M$ of $d$ would give $\lambda M\le(n-1)M$, impossible. As $d(\sigma S)=-d(S)$, we conclude $d=0$.
+
+That leaves the swaps $\tau_j$. In the sum for $(Pz)(\tau_j S)$ the terms for $h,j$ trade places. Every other term is unchanged because $\tau_a\tau_j=(a\,j)\tau_a$ and $z$ is invariant under swaps away from $h$. Thus $z$ is invariant under all swaps, hence constant: one can turn any $k$-set into any other by exchanging elements of their differences. But $P$ acts on constants by $n-1$.
+
+Finally $\sum_S z(S)(Pz)(S)\le(n-1)\sum_S z(S)^2$. Expanding the left side gives
 
 ```math
-\bigl(\sqrt{\ell-1}\,\|y\|-\sqrt{k-1}\,\|z\|\bigr)^2.
+n\sum_S z(S)^2-\sum_{\{S,T\}\text{ in the star}}(z(S)-z(T))^2-\mu\sum_S z(S).
 ```
 
-This proves the gap bound, including $n=2$.
+So each star energy dominates $\sum_S(z(S)-\mu)^2$. Apply this to the two real coordinates of $x$ and average with weights $u_h^2$ to obtain the claimed bound.
 
-### Obstruction to any larger uniform coefficient
+### An upper bound on the best coefficient
 
 Set the weight at a vertex $h$ to zero and every other weight to $1/\sqrt{n-1}$. Use a test vector equal to $1$ on sets avoiding $h$ and $-k/\ell$ on sets containing it. On these blocks the deficits per unit squared norm are $k^2/[n(n-1)]$ and $\ell^2/[n(n-1)]$, respectively. The vertex fractions are $\ell/n$ and $k/n$. The total deficit divided by the number of vertices is $k^2/[n(n-1)]$, and the centered squared norm divided by that number is $(k\ell/n^2)(1+k/\ell)^2=k/\ell$. The resulting ratio is $k\ell/[n(n-1)]$, approachable with nonzero weights by continuity.
 
@@ -83,13 +87,16 @@ V=1-S^2/n,\quad T=\sum_i u_i^2|y_i|^2,\quad H=\sum_i u_i y_i.
 
 Multiply the edge identity by $n^2$ and sum. Its first term is $(n-1)(X_0+nT)$, since the star at $i$ has energy $\sum_j|y_i-y_j|^2=X_0+n|y_i|^2$. The cross term is at least $2(n-1)SrX_0$: the weighted complete-graph energy is $S\sum_i u_i|y_i|^2-|\sum_i u_i y_i|^2$. Write $u=r\mathbf1+v$ and apply weighted Cauchy–Schwarz to $v$, using $\sum_i v_i\le S$.
 
-The residual is the squared exterior-product norm, summed over $i<j$, of
+To keep track of the residual without an exterior product, put $z_i=n m u_i + u_i y_i - (n-1)S y_i/n$. Expanding the square gives the exact identity
 
 ```math
-u_j((n-1)x_i+x_j)-u_i((n-1)x_j+x_i).
+\begin{aligned}
+&\sum_{i<j}|u_j((n-1)x_i+x_j)-u_i((n-1)x_j+x_i)|^2\\
+&\quad=(n-1)^2(VX_0-|H|^2)+n\sum_i|z_i|^2-\left|\sum_i z_i\right|^2 .
+\end{aligned}
 ```
 
-Apart from terms $\mathbf1\wedge z$, it is $(n-1)y\wedge u$. Projection onto the exterior square of $\mathbf1^\perp$ gives the lower bound $(n-1)^2(VX_0-|H|^2)$, the Gram determinant of $y$ and the centered projection of $u$ multiplied by $(n-1)^2$.
+The last two terms together are nonnegative by Cauchy–Schwarz. Thus the part of the residual we need is exactly a Gram determinant, times $(n-1)^2$.
 
 Cauchy–Schwarz on the centered space gives $|H|^2\le VX_0$. Also $|H|^2\le(n-1)T$: for real centered $y$, keep only the terms whose sign agrees with $H$ and apply Cauchy–Schwarz to those at most $n-1$ terms. For complex $y$, apply the real argument to each coordinate. Since $n/(n-1)\le n-1$, these estimates imply
 
@@ -101,7 +108,7 @@ Cauchy–Schwarz on the sites other than a minimizing site gives $(S-r)^2\le(n-1
 
 ## Lean verification map
 
-[Proof.lean](Proof.lean): `WeightedJohnson.bound`, `WeightedJohnson.extremizers`, `WeightedJohnson.stability`, and `WeightedJohnson.equality_vector` cover the original-family optimization and weight stability. `MathResearch.JohnsonStability.edge` and `MathResearch.JohnsonStability.singleton_finish` check the local comparison and the final end-rank algebra for the vector theorem; the star-graph gap and exterior-square step are in the prose.
+[Proof.lean](Proof.lean): `WeightedJohnson.bound`, `WeightedJohnson.extremizers`, `WeightedJohnson.stability`, and `WeightedJohnson.equality_vector` cover the original-family optimization and weight stability. In `MathResearch.JohnsonStability`, `rank_one` and `rank_co_one` prove the $1/n$ bound directly for the complex Johnson form at both end ranks. The proof uses the variance identity above in real coordinates, then combines real and imaginary parts. `singleton_sharp` constructs a real equality example with positive centered mass in site coordinates. For all ranks, `Star.starGap` proves the unweighted estimate by the transposition argument above. `vector_stability` combines it with phase removal and the sum of squares to bound the complex form for arbitrary test vectors. `one_hole_witness` proves the upper bound on the optimal coefficient by constructing the example above, with the test vector scaled by $\ell$. It counts exchanges in both directions to obtain the two block sizes and checks that the centered squared norm is positive.
 
 ## Where the idea came from
 

@@ -1,14 +1,22 @@
 import Mathlib.Analysis.MeanInequalities
 import Mathlib.Tactic
+import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
+import Mathlib.Analysis.Convex.Deriv
+import Mathlib.Algebra.QuadraticDiscriminant
+import Mathlib.LinearAlgebra.Matrix.PosDef
+import Mathlib.LinearAlgebra.Matrix.Trace
+import Mathlib.Data.Complex.BigOperators
+import Mathlib.Analysis.Convex.SpecificFunctions.Pow
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 
 /- Chapter: SpectralTrace. -/
 
 /-!
 # Two spectral comparisons for MO 431996
 
-The data are squared moduli of entries in spectral bases. This formalizes
-the finite-array theorem, not the reduction from operator functional calculus.
-See solution.en.md for the precise dictionary and hypotheses.
+The opening sections prove finite-array inequalities. The final sections
+prove the operator inequality and the sharp scalar window directly; see
+`trace_inequality` and `row_test_sharp`.
 -/
 
 namespace MathResearch.SpectralTrace
@@ -553,3 +561,757 @@ theorem half_window_obstruction {u v : ℝ} (hu : 0 < u) (hv : 0 < v)
 #print axioms half_row
 #print axioms half_spread
 end MathResearch.SpectralTrace
+
+
+noncomputable section
+open Matrix Complex
+open scoped BigOperators Matrix ComplexConjugate ComplexOrder
+namespace MathResearch.SpectralTrace
+variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+local notation "M" => Matrix ι ι ℂ
+
+/- The real part of the Hermitian form on two columns with common index i. -/
+private def ip (P V W : M) (i : ι) : ℝ := ((Vᴴ * (P * W)) i i).re
+
+omit [DecidableEq ι] in
+private lemma ip_symm {P : M} (hP : P.IsHermitian) (V W : M) (i : ι) :
+    ip P V W i = ip P W V i := by
+  have he : (Vᴴ * (P * W))ᴴ = Wᴴ * (P * V) := by
+    simp only [conjTranspose_mul, conjTranspose_conjTranspose, hP.eq, Matrix.mul_assoc]
+  unfold ip
+  rw [← he]
+  simp
+
+private lemma ip_nn {P : M} (hP : P.PosSemidef) (V : M) (i : ι) :
+    0 ≤ ip P V V i := by
+  have h := (hP.conjTranspose_mul_mul_same V).re_dotProduct_nonneg (Pi.single i 1)
+  have hstar : star (Pi.single i 1 : ι → ℂ) = (Pi.single i 1 : ι → ℂ) := by
+    funext j
+    by_cases e : j = i <;> simp [Pi.single_apply, e]
+  rw [hstar, mulVec_single_one, single_dotProduct, one_mul, transpose_apply, Matrix.mul_assoc] at h
+  exact h
+
+private lemma quad_nonneg {a b c : ℝ} (p : ∀ t : ℝ, 0 ≤ a - 2*t*b + t^2*c) : b^2 ≤ a*c := by
+  have h := discrim_le_zero (a := c) (b := -2*b) (c := a)
+    (fun t => by linarith only [p t])
+  unfold discrim at h
+  linarith
+
+private lemma ip_cs {P : M} (hP : P.PosSemidef) (V W : M) (i : ι) :
+    ip P V W i ^ 2 ≤ ip P V V i * ip P W W i := by
+  refine quad_nonneg fun t => ?_
+  have h := ip_nn hP (V - (t : ℂ) • W) i
+  have he := ip_symm hP.isHermitian V W i
+  unfold ip at *
+  simp only [conjTranspose_sub, conjTranspose_smul, Complex.star_def, conj_ofReal,
+    Matrix.mul_sub, Matrix.sub_mul, Matrix.mul_smul, Matrix.smul_mul, Matrix.sub_apply,
+    Matrix.smul_apply, smul_eq_mul, Complex.sub_re, Complex.mul_re, ofReal_im, ofReal_re, zero_mul, sub_zero] at h
+  rw [← he] at h
+  linarith
+
+private def diagR (x : ι → ℝ) : M := diagonal fun i => (x i : ℂ)
+
+private lemma ip_of_eigen {P U : M} {x : ι → ℝ} (hU : Uᴴ * U = 1)
+    (h : P * U = U * diagR x) (i : ι) :
+    ip P U U i = x i := by
+  unfold ip
+  rw [h, ← Matrix.mul_assoc, hU, one_mul]
+  simp [diagR]
+
+/-- The row comparison by three Cauchy–Schwarz inequalities. No inverse or
+positive lower bound on C is needed, even if C has a kernel. -/
+private theorem harmonic_operator {A B C U : M} {x : ι → ℝ}
+    (ha : A.PosSemidef) (hc : C.PosSemidef) (hab : A+B=1)
+    (hu : Uᴴ * U = 1) (he : (C*A*C)*U = U*diagR x)
+    (i : ι) (hx : 0 < x i) :
+    (x i + ip (C*B*C) U U i) * ip B U U i ≤ ip (C*B*C) U U i := by
+  let W := A*(C*U)
+  have hw : C*W = U*diagR x := by simpa only [W, Matrix.mul_assoc] using he
+  have hwu : ip C U W i = x i := by
+    unfold ip
+    rw [hw, ← Matrix.mul_assoc, hu, one_mul]
+    simp [diagR]
+  have hxx : ip A (C*U) (C*U) i = x i := by
+    have h := ip_of_eigen hu he i
+    simpa only [ip, Matrix.mul_assoc, conjTranspose_mul, hc.isHermitian.eq] using h
+  have hww : ip C W W i = x i * ip A U (C*U) i := by
+    have hw' : Wᴴ = Uᴴ * C * A := by
+      simp only [W, conjTranspose_mul, hc.isHermitian.eq, ha.isHermitian.eq]
+    rw [ip_symm ha.isHermitian]
+    unfold ip
+    rw [hw, ← Matrix.mul_assoc, hw', conjTranspose_mul, hc.isHermitian.eq]
+    simp only [diagR, mul_diagonal, Complex.mul_re, ofReal_re, ofReal_im, mul_zero,
+      sub_zero, Matrix.mul_assoc]
+    ring
+  have hAB : ip A U U i + ip B U U i = 1 := by
+    unfold ip
+    rw [← Complex.add_re, ← Matrix.add_apply, ← Matrix.mul_add, ← Matrix.add_mul, hab,
+      one_mul, hu]
+    simp
+  have hCC : ip (1 : M) (C*U) (C*U) i = x i + ip (C*B*C) U U i := by
+    rw [← ip_of_eigen hu he i]
+    unfold ip
+    rw [one_mul, ← Complex.add_re, ← Matrix.add_apply, ← Matrix.mul_add,
+      ← Matrix.add_mul, ← Matrix.add_mul, ← Matrix.mul_add, hab, mul_one,
+      conjTranspose_mul, hc.isHermitian.eq]
+    simp only [Matrix.mul_assoc]
+  have h1 := ip_cs (P := (1 : M)) Matrix.PosSemidef.one U (C*U) i
+  have h2 := ip_cs hc U W i
+  have h3 := ip_cs ha U (C*U) i
+  rw [hCC] at h1
+  have hnorm : ip (1 : M) U U i = 1 := by simp [ip,hu]
+  have hdiag : ip (1 : M) U (C*U) i = ip C U U i := by simp [ip]
+  rw [hnorm, hdiag, one_mul] at h1
+  rw [hwu,hww] at h2
+  rw [hxx] at h3
+  have hl : x i ≤ ip C U U i * ip A U (C*U) i := by
+    apply le_of_mul_le_mul_left _ hx
+    nlinarith only [h2]
+  have h4 := mul_le_mul h1 h3 (sq_nonneg _) ((sq_nonneg _).trans h1)
+  have h5 := pow_le_pow_left₀ hx.le hl 2
+  rw [mul_pow] at h5
+  have h6 : x i ≤ (x i + ip (C*B*C) U U i) * ip A U U i := by
+    apply le_of_mul_le_mul_right _ hx
+    nlinarith only [h5.trans h4]
+  rw [show ip B U U i = 1 - ip A U U i by linarith only [hAB]]
+  linarith only [h6]
+
+
+/-- Spectral synthesis of a real diagonal in a chosen orthonormal basis. -/
+private def synth (U : M) (x : ι → ℝ) : M := U * diagR x * Uᴴ
+
+private lemma synth_trace (U P : M) (x : ι → ℝ) :
+    (Matrix.trace (synth U x * P)).re = ∑ i, x i * ip P U U i := by
+  unfold synth
+  rw [Matrix.mul_assoc, Matrix.mul_assoc, Matrix.trace_mul_comm, Matrix.mul_assoc]
+  simp only [Matrix.trace, diag_apply, diagR, diagonal_mul, re_sum, Complex.mul_re, ofReal_re, ofReal_im, zero_mul, sub_zero, Matrix.mul_assoc, ip]
+
+private def overlap (U V : M) (i j : ι) : ℝ := normSq ((Uᴴ * V) i j)
+
+private lemma synth_ip (U V : M) (y : ι → ℝ) (i : ι) :
+    ip (synth V y) U U i = ∑ j, y j * overlap U V i j := by
+  have hr : Vᴴ * U = (Uᴴ * V)ᴴ := by simp
+  unfold ip synth
+  rw [Matrix.mul_assoc, Matrix.mul_assoc, ← Matrix.mul_assoc, hr]
+  rw [Matrix.mul_apply, re_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  simp only [diagR, diagonal_mul, overlap, conjTranspose_apply, Complex.star_def,
+    Complex.mul_re, Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im,
+    Complex.conj_re, Complex.conj_im, Complex.normSq_apply]
+  ring
+
+private lemma overlap_sum {U V : M} (hu : Uᴴ * U = 1) (hv : V * Vᴴ = 1) (i : ι) :
+    ∑ j, overlap U V i j = 1 := by
+  have h := synth_ip U V (fun _ => 1) i
+  have h1 : diagR (fun _ : ι => 1) = 1 := by simp [diagR]
+  simpa [ip, synth, h1, hv, hu] using h.symm
+
+private lemma overlap_zero {X U V : M} {x : ι → ℝ} (hh : X.IsHermitian)
+    (he : X*U=U*diagR x) {i j : ι} (hx : 0 < x i)
+    (hker : ∀ k, (X*V) k j = 0) : overlap U V i j = 0 := by
+  have hl : Uᴴ * X = diagR x * Uᴴ := by
+    have h := congrArg Matrix.conjTranspose he
+    have hstar : star (fun i => (x i : ℂ)) = (fun i => (x i : ℂ)) := by
+      funext k; simp
+    simpa [conjTranspose_mul, hh.eq, diagR, hstar] using h
+  have hz : ((diagR x) * (Uᴴ * V)) i j = 0 := by
+    rw [← Matrix.mul_assoc, ← hl, Matrix.mul_assoc, Matrix.mul_apply]
+    simp [hker]
+  simp only [diagR, diagonal_mul] at hz
+  have hz' := (mul_eq_zero.mp hz).resolve_left (Complex.ofReal_ne_zero.mpr hx.ne')
+  simp [overlap,hz']
+
+/-- Real powers are defined by the spectral theorem applied to Hermitian matrices. -/
+def spow {P : M} (hP : P.IsHermitian) (s : ℝ) : M :=
+  synth hP.eigenvectorUnitary (fun i => hP.eigenvalues i ^ s)
+
+private lemma synth_eq {P : M} (hP : P.IsHermitian) :
+    P = synth hP.eigenvectorUnitary hP.eigenvalues := hP.spectral_theorem
+
+/-- A spectral band for the restriction of CBC to the support of C.
+In the ambient space, the only excluded eigenvectors are in the kernel of C. -/
+def SupportedBand (C : M) {Y : M} (hY : Y.IsHermitian) (m L : ℝ) : Prop :=
+  ∀ j, (m ≤ hY.eigenvalues j ∧ hY.eigenvalues j ≤ L) ∨
+    ∀ k, (C * (hY.eigenvectorUnitary : M)) k j = 0
+
+omit [DecidableEq ι] in
+lemma sandwich {P C : M} (hp : P.PosSemidef) (hc : C.PosSemidef) :
+    (C * P * C).PosSemidef := by
+  simpa only [hc.isHermitian.eq] using hp.conjTranspose_mul_mul_same C
+
+/-- Sufficient scalar test on the entire band. -/
+def RowTest (ι : Type*) [Fintype ι] (s m L : ℝ) : Prop :=
+  ∀ (x q a : ℝ) (_ : 0 < x) (_ : 0 < q) (y w : ι → ℝ)
+    (_ : ∀ j, 0 ≤ w j) (_ : ∑ j, w j = 1)
+    (_ : ∑ j, y j * w j = q) (_ : ∀ j, m ≤ y j ∧ y j ≤ L)
+    (_ : (x+q)*a ≤ q), x^s*a ≤ ∑ j, y j^s*w j
+
+/-- Operator-to-scalar reduction including singular C and arbitrary multiplicities.
+The hypotheses are on A, B, C and the spectral band, not on row arrays. -/
+theorem matrix_of_row_test {s m L : ℝ} (hs : 0 < s) (hm : 0 < m) (hl : m ≤ L)
+    (ht : RowTest ι s m L)
+    {A B C : M} (ha : A.PosSemidef) (hb : B.PosSemidef) (hc : C.PosSemidef)
+    (hab : A + B = 1)
+    (hband : SupportedBand C (sandwich hb hc).isHermitian m L) :
+    (Matrix.trace (spow (sandwich ha hc).isHermitian (1+s) * B)).re ≤
+    (Matrix.trace ((C*A*C) * spow (sandwich hb hc).isHermitian s)).re := by
+  let X := C*A*C
+  let Y := C*B*C
+  have hX : X.IsHermitian := (sandwich ha hc).isHermitian
+  have hY : Y.IsHermitian := (sandwich hb hc).isHermitian
+  let U : M := hX.eigenvectorUnitary
+  let V : M := hY.eigenvectorUnitary
+  let x := hX.eigenvalues
+  let y := hY.eigenvalues
+  have hu : Uᴴ * U = 1 := unitary.coe_star_mul_self hX.eigenvectorUnitary
+  have hv : V * Vᴴ = 1 := unitary.coe_mul_star_self hY.eigenvectorUnitary
+  have su : X = synth U x := synth_eq hX
+  have sv : Y = synth V y := synth_eq hY
+  have he : X*U = U*diagR x := by
+    rw [su,synth, Matrix.mul_assoc, hu, mul_one]
+  change (Matrix.trace (synth U (fun i => x i ^ (1+s)) * B)).re ≤
+    (Matrix.trace (X * synth V (fun j => y j ^ s))).re
+  rw [su, synth_trace, synth_trace]
+  apply Finset.sum_le_sum
+  intro i _
+  have hx : 0 ≤ x i := (sandwich ha hc).eigenvalues_nonneg i
+  rw [Real.rpow_add' hx (by linarith : 1+s ≠ 0), Real.rpow_one, mul_assoc]
+  rcases hx.eq_or_lt with hz | hp
+  · simp [← hz]
+  apply mul_le_mul_of_nonneg_left _ hp.le
+  let w := overlap U V i
+  let z := fun j => if m ≤ y j ∧ y j ≤ L then y j else m
+  have hz (j) : m ≤ z j ∧ z j ≤ L := by
+    unfold z; split
+    · assumption
+    · exact ⟨le_rfl,hl⟩
+  have hprod (j) (g : ℝ → ℝ) : g (z j) * w j = g (y j) * w j := by
+    rcases hband j with hy | hk
+    · exact congrArg (fun t => g t * w j) (if_pos hy)
+    · have hker : ∀ k, (X*V) k j = 0 := by
+        intro k
+        rw [show X = C*A*C from rfl, Matrix.mul_assoc, Matrix.mul_apply]
+        simp [V, hk]
+      have hn : w j = 0 := overlap_zero hX he hp hker
+      simp [hn]
+  have hw : ∀ j, 0 ≤ w j := fun j => Complex.normSq_nonneg _
+  have hmass : ∑ j, w j = 1 := overlap_sum hu hv i
+  have hmean : ∑ j, z j * w j = ip Y U U i := by
+    rw [sv, synth_ip]
+    exact Finset.sum_congr rfl fun j _ => hprod j id
+  have hpq : 0 < ip Y U U i := by
+    apply hm.trans_le
+    rw [← hmean]
+    simpa only [← Finset.mul_sum, hmass, mul_one] using
+      Finset.sum_le_sum (s := Finset.univ) (fun j _ => mul_le_mul_of_nonneg_right (hz j).1 (hw j))
+  refine (ht _ _ _ hp hpq z w hw hmass hmean hz (harmonic_operator ha hc hab hu he i hp)).trans_eq ?_
+  rw [synth_ip]
+  exact Finset.sum_congr rfl fun j _ => hprod j (fun t => t^s)
+
+
+omit [DecidableEq ι] in
+theorem row_test16 {s m : ℝ} (hs : 0 < s) (hs' : s < 1) (hm : 0 < m) :
+    RowTest ι s m (16*m) := by
+  intro x q a hx hq y w hw hw1 hq' hy ha
+  have key := row16 hs hs' hm hx hq y w hw hw1 hq' hy
+  apply le_of_mul_le_mul_left _ (add_pos hx hq)
+  nlinarith only [key, mul_le_mul_of_nonneg_left ha (Real.rpow_nonneg hx.le s)]
+
+omit [DecidableEq ι] in
+theorem row_test_half {u v : ℝ} (hu : 0 < u) (huv : u ≤ v)
+    (hspread : (u+v)^2 ≤ 16*u*v) :
+    RowTest ι (1/2) (u^2) (v^2) := by
+  intro x q a hx hq y w hw hw1 hq' hy ha
+  simpa only [Real.sqrt_eq_rpow] using half_row hx.le hq hu huv hspread y w hw hw1 hq' hy ha
+
+/-- Matrix trace inequality for every 0 < s < 1 on a factor-16 window. -/
+theorem matrix_trace16 {s m : ℝ} (hs : 0 < s) (hs' : s < 1) (hm : 0 < m)
+    {A B C : M} (ha : A.PosSemidef) (hb : B.PosSemidef) (hc : C.PosSemidef)
+    (hab : A + B = 1)
+    (hband : SupportedBand C (sandwich hb hc).isHermitian m (16*m)) :
+    (Matrix.trace (spow (sandwich ha hc).isHermitian (1+s) * B)).re ≤
+    (Matrix.trace ((C*A*C) * spow (sandwich hb hc).isHermitian s)).re :=
+  matrix_of_row_test hs hm (by linarith) (row_test16 hs hs' hm) ha hb hc hab hband
+
+/-- Matrix square-root inequality under the sharp scalar-test condition. -/
+theorem matrix_trace_half {u v : ℝ} (hu : 0 < u) (huv : u ≤ v)
+    (hspread : v/u ≤ 7+4*Real.sqrt 3)
+    {A B C : M} (ha : A.PosSemidef) (hb : B.PosSemidef) (hc : C.PosSemidef)
+    (hab : A + B = 1)
+    (hband : SupportedBand C (sandwich hb hc).isHermitian (u^2) (v^2)) :
+    (Matrix.trace (spow (sandwich ha hc).isHermitian (1+1/2) * B)).re ≤
+    (Matrix.trace ((C*A*C) * spow (sandwich hb hc).isHermitian (1/2))).re :=
+  matrix_of_row_test (by norm_num) (sq_pos_of_pos hu) (pow_le_pow_left₀ hu.le huv 2)
+    (row_test_half hu huv ((half_window_iff hu huv).mpr hspread)) ha hb hc hab hband
+
+#print axioms matrix_trace16
+#print axioms matrix_trace_half
+end MathResearch.SpectralTrace
+
+end
+
+
+noncomputable section
+open Real
+
+namespace MathResearch.SpectralTrace
+variable {ι : Type*} [Fintype ι]
+
+private lemma log_pair {s t p q : ℝ} (hs : 0 < s) (ht : 0 < t) (hst : s+t=1)
+    (hp : 0 < p) (hq : 0 < q) :
+    s * (log p - log s) + t * (log q - log t) ≤ log (p+q) := by
+  have h := strictConcaveOn_log_Ioi.concaveOn.2
+    (show p/s ∈ Set.Ioi (0:ℝ) from div_pos hp hs)
+    (show q/t ∈ Set.Ioi (0:ℝ) from div_pos hq ht) hs.le ht.le hst
+  simpa only [smul_eq_mul, log_div hp.ne' hs.ne', log_div hq.ne' ht.ne',
+    mul_div_cancel₀ _ hs.ne', mul_div_cancel₀ _ ht.ne'] using h
+
+private lemma weighted_chord {s R α β z : ℝ} (hs : 0 < s) (hs' : s < 1)
+    (hr : 1 < R) (hα : α + β = 1) (hβ : α + R*β = R^s) (hz : 1 ≤ z) (hz' : z ≤ R) :
+    α + β*z ≤ z^s := by
+  let p := (R-z)/(R-1)
+  let q := (z-1)/(R-1)
+  have hR : 0 < R-1 := by linarith
+  have hp : 0 ≤ p := div_nonneg (sub_nonneg.mpr hz') hR.le
+  have hq : 0 ≤ q := div_nonneg (sub_nonneg.mpr hz) hR.le
+  have hpq : p+q=1 := by unfold p q; field_simp
+  have hm : p*1 + q*R = z := by unfold p q; field_simp; ring
+  have h := (Real.concaveOn_rpow hs.le hs'.le).2
+    (show (1:ℝ) ∈ Set.Ici 0 from Set.mem_Ici.mpr zero_le_one)
+    (show R ∈ Set.Ici (0:ℝ) from Set.mem_Ici.mpr (zero_le_one.trans hr.le))
+    hp hq hpq
+  simp only [smul_eq_mul, hm, one_rpow] at h
+  refine le_trans (le_of_eq ?_) h
+  calc
+    _ = (p+q)*α + β*(p*1+q*R) := by rw [hpq, hm]; ring
+    _ = p*(α+β) + q*(α+R*β) := by ring
+    _ = _ := by rw [hα, hβ]
+
+private lemma row_from_chord {s R α β m : ℝ} (hs : 0 < s) (hs' : s < 1)
+    (hr : 1 < R) (hm : 0 < m) (ha : 0 < α) (hb : 0 < β)
+    (hα : α + β = 1) (hβ : α+R*β = R^s)
+    (hedge : 2 * (s*log s + (1-s)*log (1-s)) ≤ s*log β + (1-s)*log α) :
+    RowTest ι s m (R*m) := by
+  intro x q a hx hq y w hw hmass hmean hy hrow
+  have hms := Real.rpow_pos_of_pos hm s
+  have hxs := Real.rpow_pos_of_pos hx s
+  have hpoint (j) : m^s * (α + β*(y j/m)) ≤ (y j)^s := by
+    have hj := hy j
+    have h := weighted_chord hs hs' hr hα hβ ((one_le_div hm).mpr hj.1)
+      ((div_le_iff₀ hm).mpr hj.2)
+    have h' := mul_le_mul_of_nonneg_left h hms.le
+    rwa [Real.div_rpow (hm.le.trans hj.1) hm.le, mul_div_cancel₀ _ hms.ne'] at h'
+  have hsum := Finset.sum_le_sum (s := Finset.univ)
+    (fun j _ => mul_le_mul_of_nonneg_right (hpoint j) (hw j))
+  have hlinear : ∑ j, m^s * (α + β*(y j/m)) * w j = m^s * (β * (q/m) + α) := by
+    calc
+      _ = ∑ j, (m^s*β/m * (y j * w j) + m^s*α * w j) :=
+        Finset.sum_congr rfl fun j _ => by ring
+      _ = _ := by rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, hmean,hmass]; ring
+  rw [hlinear] at hsum
+  have ht : 0 < 1-s := by linarith
+  have hi := log_pair hs ht (by ring) hx hq
+  have hj := log_pair hs ht (by ring) (mul_pos hb (div_pos hq hm)) ha
+  rw [log_mul hb.ne' (div_pos hq hm).ne', log_div hq.ne' hm.ne'] at hj
+  have hpos := add_pos (mul_pos hb (div_pos hq hm)) ha
+  have hmain : x^s*q ≤ (x+q) * (m^s * (β*(q/m)+α)) := by
+    apply (log_le_log_iff (mul_pos hxs hq) (mul_pos (add_pos hx hq) (mul_pos hms hpos))).mp
+    rw [log_mul hxs.ne' hq.ne', log_mul (add_pos hx hq).ne' (mul_pos hms hpos).ne',
+      log_mul hms.ne' hpos.ne', log_rpow hm, log_rpow hx]
+    linarith only [hi,hj,hedge]
+  refine le_trans ?_ hsum
+  apply le_of_mul_le_mul_left _ (add_pos hx hq)
+  linarith only [mul_le_mul_of_nonneg_left hrow hxs.le, hmain]
+
+
+private lemma sinh_partition {s t a : ℝ} (ha : 0 < a) (hst : s+t=1) :
+    sinh (a*t)*exp (a*s)/sinh a + sinh (a*s)*exp (-(a*t))/sinh a = 1 := by
+  have hne := (sinh_pos_iff.mpr ha).ne'
+  rw [← add_div, div_eq_one_iff_eq hne, sinh_eq, sinh_eq, sinh_eq]
+  simp only [div_mul_eq_mul_div, sub_mul, ← Real.exp_add]
+  rw [show a*t+a*s=a by nlinarith, show -(a*t)+a*s=a*s+ -(a*t) by ring,
+    show -(a*s)+ -(a*t)= -a by nlinarith]
+  ring
+
+def windowF (a t : ℝ) := t * log (sinh (a*t)/t^2)
+
+private theorem row_from_window {s m a : ℝ} (hs : 0 < s) (hs' : s < 1) (hm : 0 < m)
+    (ha : 0 < a) (hf : log (sinh a) ≤ windowF a s + windowF a (1-s)) :
+    RowTest ι s m (exp (2*a)*m) := by
+  let t := 1-s
+  have ht : 0 < t := sub_pos.mpr hs'
+  have hst : s+t=1 := by unfold t; ring
+  have hr := Real.one_lt_exp_iff.mpr (show 0 < 2*a by positivity)
+  have hp := sinh_pos_iff.mpr ha
+  have hps := sinh_pos_iff.mpr (mul_pos ha hs)
+  have hpt := sinh_pos_iff.mpr (mul_pos ha ht)
+  let α := sinh (a*t)*exp (a*s)/sinh a
+  let β := sinh (a*s)*exp (-(a*t))/sinh a
+  have ha' : 0 < α := div_pos (mul_pos hpt (exp_pos _)) hp
+  have hb' : 0 < β := div_pos (mul_pos hps (exp_pos _)) hp
+  apply row_from_chord hs hs' hr hm ha' hb' (sinh_partition ha hst)
+  · rw [← Real.exp_mul]
+    have hz := sinh_partition (s := t) (t := s) ha (by linarith)
+    calc
+      α + exp (2*a) * β = exp (2*a*s) *
+          (sinh (a*s)*exp (a*t)/sinh a + sinh (a*t)*exp (-(a*s))/sinh a) := by
+        unfold α β
+        simp only [mul_add, ← mul_div_assoc, mul_left_comm (exp _) (sinh _), ← Real.exp_add]
+        rw [show 2*a + -(a*t) = 2*a*s + a*t by nlinarith,
+          show 2*a*s + -(a*s) = a*s by ring]
+        ring
+      _ = _ := by rw [hz, mul_one]
+  · change log (sinh a) ≤ windowF a s + windowF a t at hf
+    change 2 * (s*log s + t*log t) ≤ s*log β + t*log α
+    unfold windowF at hf
+    rw [log_div hps.ne' (pow_ne_zero _ hs.ne'), log_div hpt.ne' (pow_ne_zero _ ht.ne'),
+      log_pow, log_pow] at hf
+    unfold β α
+    rw [log_div (mul_pos hps (exp_pos _)).ne' hp.ne', log_div (mul_pos hpt (exp_pos _)).ne' hp.ne',
+        log_mul hps.ne' (exp_pos _).ne', log_mul hpt.ne' (exp_pos _).ne', log_exp, log_exp]
+    norm_num at hf
+    linarith only [hf, congrArg (fun z => z * log (sinh a)) hst]
+
+
+open Set Filter Topology
+
+private def cothR (a t : ℝ) := cosh (a*t) / sinh (a*t)
+private def F1 (a t : ℝ) := log (sinh (a*t)/t^2) + a*t*cothR a t - 2
+private def F2 (a t : ℝ) := 2*a*cothR a t - 2/t - a^2*t/sinh (a*t)^2
+private def F3 (a t : ℝ) := 2/t^2 - 3*a^2/sinh (a*t)^2 + 2*a^3*t*cothR a t/sinh (a*t)^2
+private def F4 (a t : ℝ) :=
+    8*a^3*cothR a t/sinh (a*t)^2 - 2*a^4*t/sinh (a*t)^4 -
+      4*a^4*t*cothR a t^2/sinh (a*t)^2 - 4/t^3
+
+section
+variable {a t : ℝ}
+
+private lemma dmul (a t : ℝ) : HasDerivAt (fun z => a*z) a t := by
+  simpa using (hasDerivAt_id' t).const_mul a
+
+private lemma dcoth (ha : 0 < a) (ht : 0 < t) :
+    HasDerivAt (cothR a) (-a / sinh (a*t)^2) t := by
+  have hp := sinh_pos_iff.mpr (mul_pos ha ht)
+  convert (dmul a t).cosh.div (dmul a t).sinh hp.ne' using 1
+  congr 1
+  linear_combination a * (cosh_sq_sub_sinh_sq (a*t))
+
+private lemma dF (ha : 0 < a) (ht : 0 < t) :
+    HasDerivAt (windowF a) (F1 a t) t := by
+  have hp := sinh_pos_iff.mpr (mul_pos ha ht)
+  have hi := hasDerivAt_id' t
+  have hl := ((dmul a t).sinh.div (hi.pow 2) (pow_ne_zero 2 ht.ne')).log
+    (div_pos hp (sq_pos_of_pos ht)).ne'
+  convert hi.mul hl using 1
+  unfold F1 cothR
+  norm_num
+  field_simp
+  ring
+
+private lemma dF1 (ha : 0 < a) (ht : 0 < t) :
+    HasDerivAt (F1 a) (F2 a t) t := by
+  have hp := sinh_pos_iff.mpr (mul_pos ha ht)
+  have hi := hasDerivAt_id' t
+  have hl := ((dmul a t).sinh.div (hi.pow 2) (pow_ne_zero 2 ht.ne')).log
+    (div_pos hp (sq_pos_of_pos ht)).ne'
+  convert (hl.add ((dmul a t).mul (dcoth ha ht))).sub_const 2 using 1
+  unfold F2 cothR
+  norm_num
+  field_simp
+  ring
+
+private lemma dF2 (ha : 0 < a) (ht : 0 < t) :
+    HasDerivAt (F2 a) (F3 a t) t := by
+  have hp := sinh_pos_iff.mpr (mul_pos ha ht)
+  have hi := hasDerivAt_id' t
+  have hf := ((dcoth ha ht).const_mul (2*a)).sub ((hasDerivAt_const t (2:ℝ)).div hi ht.ne')
+  convert hf.sub ((dmul (a^2) t).div ((dmul a t).sinh.pow 2) (pow_ne_zero 2 hp.ne')) using 1
+  unfold F3 cothR
+  norm_num
+  field_simp
+  ring
+
+private lemma dF3 (ha : 0 < a) (ht : 0 < t) :
+    HasDerivAt (F3 a) (F4 a t) t := by
+  have hp := sinh_pos_iff.mpr (mul_pos ha ht)
+  have hq := (dmul a t).sinh.pow 2
+  have hi := hasDerivAt_id' t
+  have hf := ((hasDerivAt_const t (2:ℝ)).div (hi.pow 2) (pow_ne_zero 2 ht.ne')).sub
+    ((hasDerivAt_const t (3*a^2)).div hq (pow_ne_zero 2 hp.ne'))
+  convert hf.add (((dmul (2*a^3) t).mul (dcoth ha ht)).div hq (pow_ne_zero 2 hp.ne')) using 1
+  unfold F4 cothR
+  norm_num
+  field_simp
+  ring
+
+private lemma F4_nonpos (ha : 0 < a) (ht : 0 < t) : F4 a t ≤ 0 := by
+  have hp := sinh_pos_iff.mpr (mul_pos ha ht)
+  have hs := self_le_sinh_iff.mpr (mul_pos ha ht).le
+  have hsq := pow_le_pow_left₀ (mul_pos ha ht).le hs 2
+  have hfac :
+      - F4 a t * (t^3*sinh (a*t)^4) =
+        4 * (a*t)^2 * (a*t*cosh (a*t)-sinh (a*t))^2 +
+        4 * sinh (a*t)^2 * (sinh (a*t)^2 - (a*t)^2) + 2*(a*t)^4 := by
+    unfold F4 cothR
+    field_simp
+    ring
+  apply neg_nonneg.mp
+  apply nonneg_of_mul_nonneg_left _ (show 0 < t^3*sinh (a*t)^4 by positivity)
+  rw [hfac]
+  have hn := sub_nonneg.mpr hsq
+  positivity
+
+end
+
+
+private lemma F_cont {a t : ℝ} (ha : 0 < a) (ht : 0 ≤ t) :
+    ContinuousAt (windowF a) t := by
+  rcases ht.eq_or_lt with h | hp
+  · subst t
+    have h : Tendsto (fun t : ℝ => sinh (a*t) / t) (𝓝[≠] 0) (𝓝 a) := by
+      simpa [div_eq_mul_inv, mul_comm, smul_eq_mul] using (dmul a 0).sinh.tendsto_slope_zero
+    have hid : Tendsto (fun t : ℝ => t) (𝓝[≠] 0) (𝓝 0) := tendsto_id.mono_left nhdsWithin_le_nhds
+    have hlim := (hid.mul (h.log ha.ne')).sub ((continuous_mul_log.tendsto 0).mono_left
+      (show (𝓝[≠] (0:ℝ)) ≤ 𝓝 0 from nhdsWithin_le_nhds))
+    apply continuousWithinAt_compl_self.mp
+    change Tendsto (windowF a) (𝓝[≠] 0) (𝓝 (windowF a 0))
+    have he : Tendsto (fun t : ℝ => t * log (sinh (a*t) / t) - t * log t)
+        (𝓝[≠] 0) (𝓝 (windowF a 0)) := by simpa [windowF] using hlim
+    refine he.congr' ?_
+    filter_upwards [self_mem_nhdsWithin] with t ht'
+    have hn : t ≠ 0 := ht'
+    have hne := sinh_ne_zero.mpr (mul_ne_zero ha.ne' hn)
+    unfold windowF
+    rw [log_div hne hn, log_div hne (pow_ne_zero _ hn), log_pow]
+    norm_num
+    ring
+  · exact (dF ha hp).continuousAt
+
+private lemma F3_anti {a : ℝ} (ha : 0 < a) : AntitoneOn (F3 a) (Ioi 0) := by
+  apply antitoneOn_of_hasDerivWithinAt_nonpos (f' := F4 a) (convex_Ioi _)
+  · exact fun x hx => (dF3 ha hx).continuousAt.continuousWithinAt
+  · exact fun x hx => (dF3 ha (interior_subset hx)).hasDerivWithinAt
+  · exact fun x hx => F4_nonpos ha (interior_subset hx)
+
+private lemma valley_exclusion {D E G : ℝ → ℝ}
+    (hD : ContinuousOn D (Icc (1/2) 1)) (hm : D (1/2) = 0) (he : D 1 = 0)
+    (he0 : E (1/2) = 0)
+    (hd : ∀ t ∈ Ico (1/2) 1, HasDerivAt D (E t) t)
+    (he' : ∀ t ∈ Ico (1/2) 1, HasDerivAt E (G t) t)
+    (hg : AntitoneOn G (Ico (1/2) 1))
+    {s : ℝ} (hs : 1/2 ≤ s) (hs' : s < 1) : 0 ≤ D s := by
+  rcases hs.eq_or_lt with h | hp
+  · rw [← h, hm]
+  by_contra! hn
+  obtain ⟨u, ⟨hu, hu'⟩, heu⟩ := exists_hasDerivAt_eq_slope D E hp
+    (hD.mono (Icc_subset_Icc_right hs'.le)) fun z hz => hd z ⟨hz.1.le, hz.2.trans hs'⟩
+  obtain ⟨v, ⟨hv, hv'⟩, hev⟩ := exists_hasDerivAt_eq_slope D E hs'
+    (hD.mono (Icc_subset_Icc_left hs)) fun z hz => hd z ⟨hs.trans hz.1.le, hz.2⟩
+  have eu : E u < 0 := by
+    rw [heu, hm, sub_zero]
+    exact div_neg_of_neg_of_pos hn (sub_pos.mpr hp)
+  have ev : 0 < E v := by
+    rw [hev, he, zero_sub]
+    exact div_pos (neg_pos.mpr hn) (sub_pos.mpr hs')
+  have hE : ContinuousOn E (Ico (1/2) 1) :=
+    fun z hz => (he' z hz).continuousAt.continuousWithinAt
+  have huu := hu'.trans hs'
+  obtain ⟨b, ⟨hb, hb'⟩, eb⟩ := exists_hasDerivAt_eq_slope E G hu
+    (hE.mono fun z hz => ⟨hz.1, hz.2.trans_lt huu⟩)
+    fun z hz => he' z ⟨hz.1.le, hz.2.trans huu⟩
+  obtain ⟨c, ⟨hc, hc'⟩, ec⟩ := exists_hasDerivAt_eq_slope E G (hu'.trans hv)
+    (hE.mono fun z hz => ⟨hu.le.trans hz.1, hz.2.trans_lt hv'⟩)
+    fun z hz => he' z ⟨hu.le.trans hz.1.le, hz.2.trans hv'⟩
+  have gb : G b < 0 := by
+    rw [eb, he0, sub_zero]
+    exact div_neg_of_neg_of_pos eu (sub_pos.mpr hu)
+  have gc : 0 < G c := by
+    rw [ec]; exact div_pos (sub_pos.mpr (eu.trans ev)) (sub_pos.mpr (hu'.trans hv))
+  exact not_le_of_gt (gb.trans gc) (hg ⟨hb.le,hb'.trans huu⟩
+    ⟨(hu.trans hc).le,hc'.trans hv'⟩ (hb'.trans hc).le)
+
+
+private theorem window_right {a s : ℝ} (ha : 0 < a) (hr : cosh (a/2) = 2)
+    (hs : 1/2 ≤ s) (hs' : s < 1) :
+    log (sinh a) ≤ windowF a s + windowF a (1-s) := by
+  let D := fun t => windowF a t + windowF a (1-t) - log (sinh a)
+  let E := fun t => F1 a t - F1 a (1-t)
+  let G := fun t => F2 a t + F2 a (1-t)
+  have hD : ContinuousOn D (Icc (1/2) 1) := by
+    intro t h
+    have h1 := F_cont ha (show 0 ≤ t by linarith [h.1])
+    have h2 := (F_cont ha (sub_nonneg.mpr h.2)).comp
+      (show ContinuousAt (fun z : ℝ => 1-z) t by fun_prop)
+    exact ((h1.add h2).sub continuousAt_const).continuousWithinAt
+  have hh : sinh a = 4*sinh (a/2) := by
+    calc
+      _ = sinh (2*(a/2)) := by congr 1; ring
+      _ = _ := by rw [sinh_two_mul,hr]; ring
+  have hm : D (1/2) = 0 := by
+    unfold D windowF
+    rw [show (1:ℝ)-1/2 = 1/2 by norm_num, show a*(1/2) = a/2 by ring,
+      show sinh (a/2)/(1/2:ℝ)^2 = sinh a by rw [hh]; ring]
+    ring
+  have hd1 : D 1 = 0 := by simp [D,windowF]
+  have he0 : E (1/2) = 0 := by norm_num [E]
+  have hd : ∀ t ∈ Ico (1/2) 1, HasDerivAt D (E t) t := by
+    intro t h
+    have h1 := dF ha (show 0 < t by linarith [h.1])
+    have h2 := (dF ha (sub_pos.mpr h.2)).comp t ((hasDerivAt_id' t).const_sub 1)
+    simpa [D,E,Function.comp_def, sub_eq_add_neg] using (h1.add h2).sub_const (log (sinh a))
+  have he : ∀ t ∈ Ico (1/2) 1, HasDerivAt E (G t) t := by
+    intro t h
+    have h1 := dF1 ha (show 0 < t by linarith [h.1])
+    have h2 := (dF1 ha (sub_pos.mpr h.2)).comp t ((hasDerivAt_id' t).const_sub 1)
+    simpa [E,G,Function.comp_def] using h1.sub h2
+  have hg : ∀ t ∈ Ico (1/2) 1, HasDerivAt G (F3 a t - F3 a (1-t)) t := by
+    intro t h
+    have h1 := dF2 ha (show 0 < t by linarith [h.1])
+    have h2 := (dF2 ha (sub_pos.mpr h.2)).comp t ((hasDerivAt_id' t).const_sub 1)
+    simpa [G,Function.comp_def,sub_eq_add_neg] using h1.add h2
+  have hg' : AntitoneOn G (Ico (1/2) 1) := by
+    apply antitoneOn_of_hasDerivWithinAt_nonpos (f' := fun t => F3 a t - F3 a (1-t))
+      (convex_Ico _ _)
+    · exact fun t h => (hg t h).continuousAt.continuousWithinAt
+    · exact fun t h => (hg t (interior_subset h)).hasDerivWithinAt
+    · intro t h
+      have ht : t ∈ Ico (1/2:ℝ) 1 := interior_subset h
+      exact sub_nonpos.mpr (F3_anti ha (show 0 < 1-t by linarith [ht.2])
+        (show 0 < t by linarith [ht.1]) (by linarith [ht.1]))
+  exact sub_nonneg.mp (valley_exclusion hD hm hd1 he0 hd he hg' hs hs')
+
+theorem window_all {a s : ℝ} (ha : 0 < a) (hr : cosh (a/2) = 2)
+    (hs : 0 < s) (hs' : s < 1) :
+    log (sinh a) ≤ windowF a s + windowF a (1-s) := by
+  rcases le_total (1/2) s with h | h
+  · exact window_right ha hr h hs'
+  · have hh := window_right ha hr (s := 1-s) (by linarith) (by linarith)
+    rwa [sub_sub_cancel, add_comm (windowF a (1-s))] at hh
+
+
+private lemma critical : ∃ a : ℝ, 0<a ∧ cosh (a/2)=2 ∧ exp (2*a) = 97+56*√3 := by
+  let p := 2+√3
+  have hp : 1<p := by unfold p; linarith [Real.sqrt_nonneg 3]
+  have hp0 : 0<p := by linarith
+  have hs := Real.sq_sqrt (show (0:ℝ) ≤ 3 by norm_num)
+  have hInv : p⁻¹ = 2 - √3 := by
+    apply inv_eq_of_mul_eq_one_right
+    unfold p
+    nlinarith
+  refine ⟨2 * log p, mul_pos (by norm_num) (log_pos hp), ?_, ?_⟩
+  · rw [show 2*log p /2 = log p by ring, cosh_eq, exp_neg, exp_log hp0,hInv]; unfold p; ring
+  · rw [show 2*(2*log p) = (↑(4:ℕ):ℝ)*log p by norm_num; ring, Real.exp_nat_mul,exp_log hp0]
+    unfold p
+    linear_combination (√3 ^2 + 8*√3+27)*hs
+
+
+/-- The sharp scalar-test window, valid simultaneously for all interior exponents. -/
+theorem row_test_sharp {s m : ℝ} (hs : 0 < s) (hs' : s < 1) (hm : 0 < m) :
+    RowTest ι s m ((97+56*Real.sqrt 3)*m) := by
+  obtain ⟨a,ha,hr,hv⟩ := critical
+  rw [← hv]
+  exact row_from_window hs hs' hm ha (window_all ha hr hs hs')
+
+open scoped Matrix ComplexOrder
+variable [DecidableEq ι]
+local notation "M" => Matrix ι ι ℂ
+
+/-- The matrix trace inequality in the full sharp scalar-test window, without
+a nonsingularity assumption on C. Beyond this window the scalar test can fail;
+this is not a counterexample to the operator inequality. -/
+theorem matrix_trace_sharp {s m L : ℝ} (hs : 0 < s) (hs' : s < 1) (hm : 0 < m)
+    (hspread : L/m ≤ 97+56*Real.sqrt 3)
+    {A B C : M} (ha : A.PosSemidef) (hb : B.PosSemidef) (hc : C.PosSemidef)
+    (hab : A + B = 1)
+    (hband : SupportedBand C (sandwich hb hc).isHermitian m L) :
+    (Matrix.trace (spow (sandwich ha hc).isHermitian (1+s) * B)).re ≤
+    (Matrix.trace ((C*A*C) * spow (sandwich hb hc).isHermitian s)).re := by
+  have hupper : m ≤ (97+56*Real.sqrt 3)*m := by
+    nlinarith [mul_nonneg (Real.sqrt_nonneg 3) hm.le]
+  refine matrix_of_row_test hs hm hupper (row_test_sharp hs hs' hm) ha hb hc hab ?_
+  intro j
+  rcases hband j with h|h
+  · exact Or.inl ⟨h.1,h.2.trans ((div_le_iff₀ hm).mp hspread)⟩
+  · exact Or.inr h
+
+#print axioms row_test_sharp
+#print axioms matrix_trace_sharp
+
+
+
+private lemma spow_hermitian {P : M} (hP : P.IsHermitian) (s : ℝ) :
+    (spow hP s).IsHermitian := by
+  let d : ι → ℝ := fun j => hP.eigenvalues j ^ s
+  have hh : (diagR d).IsHermitian := Matrix.isHermitian_diagonal_iff.mpr
+    (fun i => by simp [IsSelfAdjoint])
+  change ((hP.eigenvectorUnitary : M) * diagR d * (hP.eigenvectorUnitary : M)ᴴ)ᴴ =
+    (hP.eigenvectorUnitary : M) * diagR d * (hP.eigenvectorUnitary : M)ᴴ
+  rw [Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose,
+    Matrix.conjTranspose_mul, hh.eq, Matrix.mul_assoc]
+
+omit [DecidableEq ι] in
+private lemma trace_prod_real {P Q : M} (hP : P.IsHermitian) (hQ : Q.IsHermitian) :
+    (Matrix.trace (P*Q)).im = 0 := by
+  apply Complex.conj_eq_iff_im.mp
+  rw [← Complex.star_def, ← Matrix.trace_conjTranspose, Matrix.conjTranspose_mul, hP.eq, hQ.eq,
+    Matrix.trace_mul_comm]
+
+/-- Full complex trace formulation. Each product has real trace even if its
+factors do not commute. Matrix powers are spectral powers on the ambient space. -/
+theorem trace_inequality {s m L : ℝ} (hs : 0 < s) (hs' : s < 1) (hm : 0 < m)
+    (hspread : L/m ≤ 97+56*Real.sqrt 3)
+    {A B C : M} (ha : A.PosSemidef) (hb : B.PosSemidef) (hc : C.PosSemidef)
+    (hab : A + B = 1)
+    (hband : SupportedBand C (sandwich hb hc).isHermitian m L) :
+    Matrix.trace (spow (sandwich ha hc).isHermitian (1+s) * B) ≤
+    Matrix.trace ((C*A*C) * spow (sandwich hb hc).isHermitian s) := by
+  refine Complex.le_def.mpr ⟨matrix_trace_sharp hs hs' hm hspread ha hb hc hab hband, ?_⟩
+  rw [trace_prod_real (spow_hermitian _ _) hb.isHermitian,
+    trace_prod_real (sandwich ha hc).isHermitian (spow_hermitian _ _)]
+
+#print axioms trace_inequality
+
+
+/-- Two endpoint atoms suffice to refute the scalar test above the cutoff.
+No matrix counterexample is claimed. -/
+theorem row_test_failure {m L : ℝ} (hm : 0 < m)
+    (hspread : 97+56*Real.sqrt 3 < L/m) :
+    ¬ RowTest (Fin 2) (1/2) m L := by
+  have hl := (lt_div_iff₀ hm).mp hspread
+  have hml : m < L := by nlinarith [mul_nonneg (Real.sqrt_nonneg 3) hm.le]
+  let u := Real.sqrt m
+  let v := Real.sqrt L
+  have hu : 0 < u := Real.sqrt_pos.mpr hm
+  have hv : 0 < v := Real.sqrt_pos.mpr (hm.trans hml)
+  have huv : u ≤ v := Real.sqrt_le_sqrt hml.le
+  have hu2 : u^2 = m := Real.sq_sqrt hm.le
+  have hv2 : v^2 = L := Real.sq_sqrt (hm.trans hml).le
+  have hbad : 16*u*v < (u+v)^2 := by
+    by_contra! hn
+    have hratio := (div_le_iff₀ hu).mp ((half_window_iff hu huv).mp hn)
+    have he := pow_le_pow_left₀ hv.le hratio 2
+    have haux : (7+4*√3)^2 = 97+56*√3 := by
+      nlinarith [Real.sq_sqrt (show (0:ℝ) ≤ 3 by norm_num)]
+    rw [mul_pow, hu2, hv2, haux] at he
+    exact (not_le_of_gt hl) he
+  have ht := half_window_obstruction hu hv hbad
+  have hsum := add_pos hu hv
+  intro H
+  have hr := H (u*v) (u*v) (1/2) (mul_pos hu hv) (mul_pos hu hv)
+    ![m,L] ![v/(u+v),u/(u+v)]
+    (by intro j; fin_cases j <;> simp <;> positivity)
+    (by simp [Fin.sum_univ_two]; field_simp; ring)
+    (by simp [Fin.sum_univ_two]; rw [← hu2, ← hv2]; field_simp; ring)
+    (by intro j; fin_cases j <;> simp [hml.le])
+    (by linarith)
+  simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
+    ← Real.sqrt_eq_rpow] at hr
+  change Real.sqrt (u*v) * (1/2) ≤ u * (v/(u+v)) + v * (u/(u+v)) at hr
+  linarith only [ht,hr]
+
+#print axioms row_test_failure
+
+end MathResearch.SpectralTrace
+end
+

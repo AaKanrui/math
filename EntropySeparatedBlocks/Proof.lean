@@ -445,3 +445,471 @@ theorem exact_max (cap : I → ℝ) :
 #print axioms equality
 end
 end Research.EntropyBlocks
+
+/-! ## Independent sums pushed forward to actual integer outputs -/
+namespace Research.Entropy
+open Finset Real
+noncomputable section
+
+variable {r : ℕ}
+
+/-- Left and right translates of a count law, with one zero padding cell. -/
+def pad (q : Fin (r+1) → ℝ) : Fin (r+2) → ℝ := Fin.snoc q 0
+def shift (q : Fin (r+1) → ℝ) : Fin (r+2) → ℝ := Fin.cons 0 q
+def step (q : Fin (r+1) → ℝ) (a : ℝ) := mix (pad q) (shift q) (1-a) a
+
+/-- Laws of sums of independent, not necessarily identically distributed coins:
+each step convolves the preceding law with Bernoulli(a). -/
+inductive Count : (n : ℕ) → (Fin (n+1) → ℝ) → Prop
+  | empty : Count 0 (fun _ => 1)
+  | next {n : ℕ} {q : Fin (n+1) → ℝ} (h : Count n q) {a : ℝ}
+      (ha : a ∈ Set.Icc (0 : ℝ) 1) : Count (n+1) (step q a)
+
+def fair (n : ℕ) (j : Fin (n+1)) := (n.choose j.val : ℝ) / 2^n
+
+theorem pad_fair (n : ℕ) : pad (fair n) = bin n := by
+  funext j
+  refine Fin.lastCases ?_ (fun i => ?_) j
+  · simp [pad, bin, Nat.choose_eq_zero_of_lt (Nat.lt_succ_self n)]
+  · simp [pad, fair, bin]
+
+theorem shift_fair (n : ℕ) : shift (fair n) = shifted n := by
+  funext j
+  refine Fin.cases ?_ (fun i => ?_) j
+  · simp [shift, shifted, bin, Fin.val_rev, Nat.choose_eq_zero_of_lt (Nat.lt_succ_self n)]
+  · rw [shifted_succ n i.succ (by simp)]
+    simp [shift, fair]
+
+theorem step_fair (n : ℕ) : step (fair n) (1/2) = fair (n+1) := by
+  rw [step, pad_fair, shift_fair]
+  funext j
+  change _ = ((n+1).choose j.val : ℝ) / 2^(n+1)
+  rw [← mid_bin n j]
+  unfold mid mix
+  ring
+
+theorem fair_count (n : ℕ) : Count n (fair n) := by
+  induction n with
+  | zero =>
+    have he : fair 0 = (fun _ => 1) := by funext j; fin_cases j; norm_num [fair]
+    rw [he]
+    exact .empty
+  | succ n ih =>
+    rw [← step_fair]
+    exact .next ih (by constructor <;> norm_num)
+
+theorem pad_mass (q : Fin (r+1) → ℝ) : ∑ j, pad q j = ∑ j, q j := by
+  rw [Fin.sum_univ_castSucc]
+  simp [pad]
+
+theorem shift_mass (q : Fin (r+1) → ℝ) : ∑ j, shift q j = ∑ j, q j := by
+  rw [Fin.sum_univ_succ]
+  simp [shift]
+
+theorem count_mass {q : Fin (r+1) → ℝ} (hq : Count r q) : ∑ j, q j = 1 := by
+  induction hq with
+  | empty => simp
+  | next h ha ih =>
+    simp only [step, mix, sum_add_distrib, ← mul_sum, pad_mass, shift_mass, ih]
+    ring
+
+theorem count_nonneg {q : Fin (r+1) → ℝ} (hq : Count r q) : ∀ j, 0 ≤ q j := by
+  induction hq with
+  | empty => intro j; norm_num
+  | @next n q h a ha ih =>
+    have hl (j : Fin (n+2)) : 0 ≤ pad q j := by
+      refine Fin.lastCases ?_ (fun i => ?_) j
+      · simp [pad]
+      · simpa [pad] using ih i
+    have hr (j : Fin (n+2)) : 0 ≤ shift q j := by
+      refine Fin.cases ?_ (fun i => ?_) j
+      · simp [shift]
+      · simpa [shift] using ih i
+    exact fun j => add_nonneg (mul_nonneg (sub_nonneg.mpr ha.2) (hl j))
+      (mul_nonneg ha.1 (hr j))
+
+theorem entropy_pad (q : Fin (r+1) → ℝ) : entropy (pad q) = entropy q := by
+  unfold entropy
+  rw [Fin.sum_univ_castSucc]
+  simp [pad]
+
+theorem step_zero (q : Fin (r+1) → ℝ) : step q 0 = pad q := by
+  funext j
+  simp [step, mix]
+
+theorem fair_step_bound (n : ℕ) (a : ℝ) (ha : a ∈ Set.Icc (0 : ℝ) 1) :
+    entropy (step (fair n) a) ≤ hbin (n+1) := by
+  have hf : Flip (bin n) (shifted n) := coin_flip n 0 none
+  have h := block hf (sub_nonneg.mpr ha.2) ha.1 (show (0:ℝ) < 1 by norm_num)
+  have he : mid (bin n) (shifted n) = fair (n+1) := funext (mid_bin n)
+  rw [he, Real.log_one] at h
+  rw [step, pad_fair, shift_fair]
+  change _ ≤ entropy (fair (n+1))
+  linarith
+
+
+variable {I : Type} [Fintype I]
+
+/-- A block starts at base i. Its second site, if present, is base i + m. -/
+structure Layout (I : Type) where
+  m : ℤ
+  positive : 0 < m
+  base : I → ℤ
+  pair : I → Bool
+
+def Layout.encode (L : Layout I) (n : ℕ) (v : I × Fin (n+2)) :=
+  L.base v.1 + L.m * (v.2.val : ℤ)
+
+/-- Singleton blocks have no last cell. -/
+def Layout.cells (L : Layout I) (n : ℕ) : Finset (I × Fin (n+2)) :=
+  univ.filter fun v => L.pair v.1 = true ∨ v.2.val ≤ n
+
+/-- Distinct expanded blocks cannot produce the same integer. -/
+def Layout.Separated (L : Layout I) (n : ℕ) :=
+  ∀ i j : I, ∀ a b : ℕ,
+    a ≤ n + (L.pair i).toNat → b ≤ n + (L.pair j).toNat →
+    L.base i + L.m * (a : ℤ) = L.base j + L.m * (b : ℤ) → i = j
+
+theorem Layout.inj {L : Layout I} (hs : L.Separated r) :
+    Set.InjOn (L.encode r) (L.cells r) := by
+  have bound (v : I × Fin (r+2)) (hv : v ∈ L.cells r) :
+      v.2.val ≤ r + (L.pair v.1).toNat := by
+    have ht := (mem_filter.mp hv).2
+    cases h : L.pair v.1 <;> simp [h] at ht ⊢ <;> omega
+  rintro ⟨i,a⟩ ha ⟨j,b⟩ hb h
+  obtain rfl : i = j := hs i j a.val b.val (bound _ ha) (bound _ hb) h
+  change L.base i + L.m * (a.val : ℤ) = L.base i + L.m * (b.val : ℤ) at h
+  have e := mul_left_cancel₀ L.positive.ne' (add_left_cancel h)
+  have : a = b := Fin.ext (by exact_mod_cast e)
+  rw [this]
+
+def Layout.bias (L : Layout I) (z : I → ℝ) (i : I) :=
+  if L.pair i then z i else 0
+
+def Layout.cell (L : Layout I) (q : Fin (r+1) → ℝ) (p z : I → ℝ)
+    (v : I × Fin (r+2)) := p v.1 * step q (L.bias z v.1) v.2
+
+/-- Integer probability mass obtained by summing all contributions at y. -/
+def Layout.law (L : Layout I) (q : Fin (r+1) → ℝ) (p z : I → ℝ) (y : ℤ) :=
+  ∑ v : I × Fin (r+2), if L.encode r v = y then L.cell q p z v else 0
+
+theorem Layout.convolution (L : Layout I) (q : Fin (r+1) → ℝ) (p z : I → ℝ) (y : ℤ) :
+    L.law q p z y = ∑ i, ∑ k : Fin (r+1),
+      ((if L.base i + L.m * (k.val : ℤ) = y then p i * (1 - L.bias z i) * q k else 0) +
+       (if L.base i + L.m + L.m * (k.val : ℤ) = y then p i * L.bias z i * q k else 0)) := by
+  rw [law, Fintype.sum_prod_type]
+  apply sum_congr rfl
+  intro i _
+  let f := fun j : Fin (r+2) => if L.base i + L.m * (j.val : ℤ) = y
+    then p i * (1 - L.bias z i) * pad q j else 0
+  let g := fun j : Fin (r+2) => if L.base i + L.m * (j.val : ℤ) = y
+    then p i * L.bias z i * shift q j else 0
+  trans ∑ j, (f j + g j)
+  · apply sum_congr rfl
+    intro j _
+    simp only [f, g, encode, cell, step, mix, mul_add, ← mul_assoc]
+    split <;> simp
+  · rw [sum_add_distrib, sum_add_distrib, Fin.sum_univ_castSucc f, Fin.sum_univ_succ g]
+    have he (k : Fin (r+1)) : L.base i + L.m * ((k.val : ℤ) + 1) =
+        L.base i + L.m + L.m * (k.val : ℤ) := by ring
+    simp [f, g, pad, shift, he]
+
+theorem Layout.off (L : Layout I) (q : Fin (r+1) → ℝ) (p z : I → ℝ)
+    (v : I × Fin (r+2)) (hv : v ∉ L.cells r) : L.cell q p z v = 0 := by
+  simp [cells] at hv
+  have hlast : v.2 = Fin.last (r+1) := Fin.ext (by simp; omega)
+  simp [cell, bias, hv.1, hlast, step_zero, pad]
+
+theorem Layout.reduce {L : Layout I} (hs : L.Separated r)
+    (q : Fin (r+1) → ℝ) (p z : I → ℝ) (F : ℝ → ℝ) (hF : F 0 = 0) :
+    ∑ y ∈ (L.cells r).image (L.encode r), F (L.law q p z y) =
+    ∑ i, ∑ j : Fin (r+2), F (p i * step q (L.bias z i) j) := by
+  classical
+  rw [sum_image (Layout.inj hs)]
+  trans ∑ v ∈ L.cells r, F (L.cell q p z v)
+  · apply sum_congr rfl
+    intro v hv
+    congr 1
+    rw [law, sum_eq_single v]
+    · simp
+    · intro w _ hne
+      by_cases hw : w ∈ L.cells r
+      · exact if_neg (fun e => hne (Layout.inj hs hw hv e))
+      · simp [L.off q p z w hw]
+    · simp
+  · trans ∑ v, F (L.cell q p z v)
+    swap
+    · exact Fintype.sum_prod_type (fun v : I × Fin (r+2) => F (L.cell q p z v))
+    apply sum_subset (subset_univ _)
+    intro v _ hv
+    rw [L.off q p z v hv, hF]
+
+def Layout.outputEntropy (L : Layout I) (q : Fin (r+1) → ℝ) (p z : I → ℝ) :=
+  ∑ y ∈ (L.cells r).image (L.encode r), -(L.law q p z y * log (L.law q p z y))
+
+theorem Layout.decomposition {L : Layout I} (hs : L.Separated r)
+    {q : Fin (r+1) → ℝ} (hq : Count r q) {p : I → ℝ} (hp : ∀ i, 0 ≤ p i) (z : I → ℝ) :
+    L.outputEntropy q p z =
+      EntropyBlocks.score p (fun i => entropy (step q (L.bias z i))) := by
+  unfold outputEntropy
+  rw [Layout.reduce hs q p z (fun x => -(x * log x)) (by simp)]
+  apply sum_congr rfl
+  intro i _
+  have h : ∑ j, step q (L.bias z i) j = 1 := by
+    simp only [step, mix, sum_add_distrib, ← mul_sum, pad_mass, shift_mass, count_mass hq]
+    ring
+  rcases (hp i).eq_or_lt with he|he
+  · simp [← he]
+  · exact scale_entropy h he
+
+
+/-- The product model gives a genuine probability law on integer outputs. -/
+theorem Layout.probability {L : Layout I} (hs : L.Separated r)
+    {q : Fin (r+1) → ℝ} (hq : Count r q) {p z : I → ℝ}
+    (hp : ∀ i, 0 ≤ p i) (hm : ∑ i, p i = 1) (hz : ∀ i, z i ∈ Set.Icc (0 : ℝ) 1) :
+    (∀ y, 0 ≤ L.law q p z y) ∧
+    (∀ y ∉ (L.cells r).image (L.encode r), L.law q p z y = 0) ∧
+    ∑ y ∈ (L.cells r).image (L.encode r), L.law q p z y = 1 := by
+  have hc (i : I) : Count (r+1) (step q (L.bias z i)) := by
+    apply Count.next hq
+    unfold bias
+    split
+    · exact hz _
+    · exact ⟨le_rfl, by norm_num⟩
+  refine ⟨fun y => ?_, fun y hy => ?_, ?_⟩
+  · apply sum_nonneg
+    intro v _
+    split
+    · exact mul_nonneg (hp _) (count_nonneg (hc _) _)
+    · exact le_rfl
+  · apply sum_eq_zero
+    intro v _
+    split
+    · rename_i e
+      apply L.off
+      exact fun hv => hy (mem_image.mpr ⟨v,hv,e⟩)
+    · rfl
+  · have he := Layout.reduce hs q p z (fun x => x) rfl
+    simpa only [← mul_sum, count_mass (hc _), mul_one, hm] using he
+
+def Layout.cap (L : Layout I) (n : ℕ) (i : I) :=
+  if L.pair i then hbin (n+1) else hbin n
+
+def Layout.singles (L : Layout I) := (univ.filter fun i => L.pair i ≠ true).card
+def Layout.pairs (L : Layout I) := (univ.filter fun i => L.pair i = true).card
+
+def Layout.value (L : Layout I) (n : ℕ) :=
+  log (L.singles * exp (hbin n) + L.pairs * exp (hbin (n+1)))
+
+theorem Layout.value_eq (L : Layout I) (n : ℕ) :
+    L.value n = log (EntropyBlocks.partition (L.cap n)) := by
+  unfold value singles pairs EntropyBlocks.partition
+  rw [← sum_filter_add_sum_filter_not univ (fun i => L.pair i = true)]
+  have he : ∑ i ∈ univ.filter (fun i => L.pair i = true), exp (L.cap n i) =
+      ∑ _i ∈ univ.filter (fun i => L.pair i = true), exp (hbin (n+1)) := by
+    apply sum_congr rfl
+    intro i hi
+    simp [cap, (mem_filter.mp hi).2]
+  have he' : ∑ i ∈ univ.filter (fun i => L.pair i ≠ true), exp (L.cap n i) =
+      ∑ _i ∈ univ.filter (fun i => L.pair i ≠ true), exp (hbin n) := by
+    apply sum_congr rfl
+    intro i hi
+    simp [cap, (mem_filter.mp hi).2]
+  rw [he, he']
+  simp [sum_const, nsmul_eq_mul, add_comm]
+
+/-- The sole external inequality in the varying-bias theorem.
+It follows from Shepp–Olkin by complementing every coin and taking the midpoint. -/
+def CountBound (n : ℕ) := ∀ q : Fin (n+1) → ℝ, Count n q → entropy q ≤ hbin n
+
+omit [Fintype I] in
+theorem Layout.fair_caps (L : Layout I) (n : ℕ) :
+    (fun i => entropy (step (fair n) (L.bias (fun _ => 1/2) i))) = L.cap n := by
+  funext i
+  cases h : L.pair i
+  · simp only [bias, cap, h, Bool.false_eq_true, if_false, step_zero, entropy_pad]
+    rfl
+  · simp only [bias, cap, h, if_true, step_fair]
+    rfl
+
+omit [Fintype I] in
+theorem Layout.fixed_bound (L : Layout I) (n : ℕ) {z : I → ℝ}
+    (hz : ∀ i, z i ∈ Set.Icc (0 : ℝ) 1) (i : I) :
+    entropy (step (fair n) (L.bias z i)) ≤ L.cap n i := by
+  cases h : L.pair i
+  · simp only [bias, cap, h, Bool.false_eq_true, if_false, step_zero, entropy_pad]
+    exact le_rfl
+  · simp only [bias, cap, h, if_true]
+    exact fair_step_bound n _ (hz i)
+
+omit [Fintype I] in
+theorem Layout.variable_bound (L : Layout I) (hr : CountBound r) (hr' : CountBound (r+1))
+    {q : Fin (r+1) → ℝ} (hq : Count r q)
+    {z : I → ℝ} (hz : ∀ i, z i ∈ Set.Icc (0 : ℝ) 1) (i : I) :
+    entropy (step q (L.bias z i)) ≤ L.cap r i := by
+  cases h : L.pair i
+  · simp only [bias, cap, h, Bool.false_eq_true, if_false, step_zero, entropy_pad]
+    exact hr q hq
+  · simp only [bias, cap, h, if_true]
+    exact hr' _ (.next hq (hz i))
+
+variable [Nonempty I]
+
+theorem Layout.optimal_value {L : Layout I} (hs : L.Separated r) :
+    L.outputEntropy (fair r) (EntropyBlocks.gibbs (L.cap r)) (fun _ => 1/2) = L.value r := by
+  have hp := fun i => (EntropyBlocks.gibbs_pos (L.cap r) i).le
+  rw [L.value_eq, Layout.decomposition hs (fair_count r) hp, L.fair_caps]
+  exact (EntropyBlocks.equality _ _ _ (EntropyBlocks.gibbs_mass _) hp
+    (fun _ => le_rfl)).mpr ⟨rfl, rfl⟩
+
+/-- Arbitrary separated singleton/pair layout, fair base coins, any law of W. -/
+theorem Layout.fixed_max {L : Layout I} (hs : L.Separated r) :
+    IsGreatest {v : ℝ | ∃ p z : I → ℝ, (∀ i, 0 ≤ p i) ∧ (∑ i, p i = 1) ∧
+      (∀ i, z i ∈ Set.Icc (0 : ℝ) 1) ∧ v = L.outputEntropy (fair r) p z} (L.value r) := by
+  constructor
+  · exact ⟨EntropyBlocks.gibbs (L.cap r), fun _ => 1/2,
+      fun i => (EntropyBlocks.gibbs_pos _ i).le, EntropyBlocks.gibbs_mass _,
+      fun _ => by constructor <;> norm_num, (Layout.optimal_value hs).symm⟩
+  · rintro v ⟨p,z,hp,hm,hz,rfl⟩
+    rw [L.value_eq, Layout.decomposition hs (fair_count r) hp]
+    exact EntropyBlocks.upper _ _ _ hm hp (L.fixed_bound r hz)
+
+/-- Vary both the base coin biases and the independent input law. -/
+theorem Layout.joint_max {L : Layout I} (hs : L.Separated r)
+    (hr : CountBound r) (hr' : CountBound (r+1)) :
+    IsGreatest {v : ℝ | ∃ (q : Fin (r+1) → ℝ) (p z : I → ℝ), Count r q ∧
+      (∀ i, 0 ≤ p i) ∧ (∑ i, p i = 1) ∧ (∀ i, z i ∈ Set.Icc (0 : ℝ) 1) ∧
+      v = L.outputEntropy q p z} (L.value r) := by
+  constructor
+  · obtain ⟨p,z,hp,hm,hz,he⟩ := (Layout.fixed_max hs).1
+    exact ⟨fair r,p,z,fair_count r,hp,hm,hz,he⟩
+  · rintro v ⟨q,p,z,hq,hp,hm,hz,rfl⟩
+    rw [L.value_eq, Layout.decomposition hs hq hp]
+    exact EntropyBlocks.upper _ _ _ hm hp (L.variable_bound hr hr' hq hz)
+
+#print axioms Layout.fixed_max
+#print axioms Layout.joint_max
+end
+end Research.Entropy
+
+
+/-! ## A self-contained check when there is only one base coin -/
+namespace Research.Entropy
+open Finset Real
+noncomputable section
+
+private theorem log_lower {x : ℝ} (hx : 0 < x) : 1 - x⁻¹ ≤ log x := by
+  have h := Real.log_le_sub_one_of_pos (inv_pos.mpr hx)
+  rw [Real.log_inv] at h
+  linarith
+
+private theorem tilt_bound (d : ℝ) (hl : -1 ≤ d) (hr : d ≤ 1) :
+    d^2/2 ≤ (1-d)*log (1-d/2) + (1+d)*log (1+d/2) := by
+  have hL : 0 < 1 - d/2 := by linarith
+  have hR : 0 < 1 + d/2 := by linarith
+  refine le_trans ?_ (add_le_add
+    (mul_le_mul_of_nonneg_left (log_lower hL) (by linarith : 0 ≤ 1-d))
+    (mul_le_mul_of_nonneg_left (log_lower hR) (by linarith : 0 ≤ 1+d)))
+  have h2 : 0 < 2-d := by linarith
+  have h3 : 0 < 2+d := by linarith
+  have h4 : 0 < 4-d^2 := by nlinarith [mul_pos h2 h3]
+  trans 2*d^2/(4-d^2)
+  · rw [le_div_iff₀ h4]
+    nlinarith [sq_nonneg (d^2)]
+  · apply le_of_eq
+    field_simp [h2.ne', h3.ne', h4.ne']
+    ring
+
+/-- Compare the law (a,b,c) to the binomial with bias 1/2 + (c-a)/4.
+The cross-entropy correction compensates the possible deficit of b below 1/2. -/
+private theorem three_cells (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c)
+    (hm : a+b+c = 1) (hg : 1/2-b ≤ (c-a)^2/2) :
+    -(a*log a) + (-(b*log b) + -(c*log c)) ≤ 3/2*log 2 := by
+  let d := c-a
+  let x := 1-d/2
+  let y := 1+d/2
+  have hx : 0 < x := by dsimp [x,d]; linarith
+  have hy : 0 < y := by dsimp [y,d]; linarith
+  have tl := tangent ha (show 0 < (x/2)^2 by positivity).le (fun h => (ne_of_gt (by positivity) h).elim)
+  have tm := tangent hb (show 0 < x*y/2 by positivity).le (fun h => (ne_of_gt (by positivity) h).elim)
+  have tr := tangent hc (show 0 < (y/2)^2 by positivity).le (fun h => (ne_of_gt (by positivity) h).elim)
+  rw [Real.log_pow, Real.log_div hx.ne' (by norm_num)] at tl
+  rw [Real.log_div (by positivity) (by norm_num), Real.log_mul hx.ne' hy.ne'] at tm
+  rw [Real.log_pow, Real.log_div hy.ne' (by norm_num)] at tr
+  have ht : d^2/2 ≤ (1-d)*log x + (1+d)*log y :=
+    tilt_bound d (by dsimp [d]; linarith) (by dsimp [d]; linarith)
+  have hlog : log 2 ≤ 1 := by linarith [Real.log_le_sub_one_of_pos (by norm_num : (0:ℝ)<2)]
+  have hd : (1/2-b)*log 2 ≤ d^2/2 := le_trans
+    (mul_le_mul_of_nonneg_right hg (Real.log_nonneg (by norm_num)))
+    (mul_le_of_le_one_right (by positivity) hlog)
+  have hsum : (x/2)^2+x*y/2+(y/2)^2 = 1 := by dsimp [x,y]; ring
+  have hl : (1-d)*log x = (2*a+b)*log x := congrArg (· * log x) (by dsimp [d]; linarith)
+  have hr : (1+d)*log y = (2*c+b)*log y := congrArg (· * log y) (by dsimp [d]; linarith)
+  rw [hl,hr] at ht
+  norm_num only [Nat.cast_ofNat] at tl tr
+  nlinarith only [tl, tm, tr, ht, hd, hm, hsum, congrArg (· * log 2) hm]
+
+theorem count_bound_zero : CountBound 0 := by
+  intro q hq
+  cases hq
+  show _ ≤ entropy (fair 0)
+  have h : fair 0 = (fun _ => 1) := by funext j; fin_cases j; norm_num [fair]
+  rw [h]
+
+theorem count_bound_one : CountBound 1 := by
+  intro q hq
+  cases hq with
+  | @next n q h a ha =>
+    cases h
+    have e : fair 0 = (fun _ => 1) := by funext j; fin_cases j; norm_num [fair]
+    rw [← e]
+    exact fair_step_bound 0 a ha
+
+theorem count_bound_two : CountBound 2 := by
+  intro q hq
+  cases hq with
+  | @next n q h t ht =>
+    cases h with
+    | @next k u hu s hs =>
+      cases hu
+      let a := (1-t)*(1-s)
+      let b := (1-t)*s + t*(1-s)
+      let c := t*s
+      have ha := mul_nonneg (sub_nonneg.mpr ht.2) (sub_nonneg.mpr hs.2)
+      have hb := add_nonneg (mul_nonneg (sub_nonneg.mpr ht.2) hs.1)
+        (mul_nonneg ht.1 (sub_nonneg.mpr hs.2))
+      have hc := mul_nonneg ht.1 hs.1
+      have H := three_cells a b c ha hb hc (by dsimp [a,b,c]; ring)
+        (by dsimp [a,b,c]; nlinarith [sq_nonneg (t-s)])
+      have e : -(a * log a) + (-(b * log b) + -(c * log c)) =
+          entropy (step (step (r:=0) (fun _ => 1) s) t) := by
+        let w := step (step (r:=0) (fun _ => 1) s) t
+        have h0 : w 0 = a := by
+          change (1-t)*((1-s)*1+s*0)+t*0 = (1-t)*(1-s)
+          ring
+        have h1 : w 1 = b := by
+          change (1-t)*((1-s)*0+s*1)+t*((1-s)*1+s*0) = (1-t)*s+t*(1-s)
+          ring
+        have h2 : w 2 = c := by
+          change (1-t)*0+t*((1-s)*0+s*1) = t*s
+          ring
+        change _ = entropy w
+        rw [entropy, Fin.sum_univ_succ, Fin.sum_univ_succ, Fin.sum_univ_one]
+        change _ = -(w 0*log (w 0)) + (-(w 1*log (w 1)) + -(w 2*log (w 2)))
+        rw [h0, h1, h2]
+      rw [e] at H
+      refine H.trans ?_
+      have he : hbin 2 = 3/2*log 2 := by
+        unfold hbin entropy
+        norm_num [Fin.sum_univ_succ, Nat.choose, Real.log_div, Real.log_pow,
+          show (4:ℝ) = 2^2 from by norm_num]
+        rw [show log 4 = 2 * log 2 from by
+          rw [show (4:ℝ) = 2^2 from by norm_num, Real.log_pow]
+          norm_num]
+        ring
+      exact he.ge
+
+#print axioms count_bound_two
+end
+end Research.Entropy
+

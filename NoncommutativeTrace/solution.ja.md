@@ -44,61 +44,96 @@ $y\in[u^2,v^2]$、$0<u\le v$ なら弦の評価から $(u+v)\sqrt y\ge y+uv$。�
 
 ## 証明：作用素からスカラーへ
 
-$C$ の核では $X,Y$ とその正のべきが消えるので、$\operatorname{supp} C$ に圧縮する。台が非零ならそこで $C$ は可逆で、$C^2=X+Y,\ B=C^{-1}YC^{-1}$（$B$ は圧縮後）となる。
-
-単位 $X$-固有ベクトル $e$ に対し、固有値を $x$、$q=\langle e,Ye\rangle$、$a=\langle e,Be\rangle$、$r=\langle e,C^{-1}e\rangle$ と置く。$C^2$ のスペクトル分布に $t\mapsto t^{-1/2}$ のJensenの不等式を適用すると $(x+q)r^2\ge1$。一方、$C^{-1}(X+Y)C^{-1}=I$ の $e$ 成分を見ると $xr^2+a\le1$。残りの寄与がすべて非負だからだ。従って $(x+q)a\le q$。
-
-$Y$ の固有値 $y_j$ を固有ベクトル $v_j$ との重なり $|\langle e,v_j\rangle|^2$ で抽選した確率変数を $y$ とすると $q=\mathbb E y$。左辺と右辺のトレースの対応する項はそれぞれ $x^{1+s}a$、$x\,\mathbb E y^s$。各行で
+$X$ の固有値 $x$ に属する単位固有ベクトルを $e$ とし、$q=\langle e,Ye\rangle$、$b=\langle e,Be\rangle$ と置く。$x=0$ の行はどちらのトレースにも寄与しないので、$x>0$ とする。さらに
 
 ```math
-  \frac{x^s q}{x+q}\le \mathbb E y^s
+w=ACe,\qquad c=\langle e,Ce\rangle,\qquad d=\operatorname{Re}\langle e,ACe\rangle.
 ```
 
-が言えれば、$x$ を掛けて足し合わせればよい。
-
-## 証明：全指数
-
-**全指数でこれが十分だと示す。** $y\in[1,R]$ に正規化する。$R=1$ は自明。固定した $q$ に対し左辺を $x$ について最大にすると $q^s s^s(1-s)^{1-s}$ になる。右辺を同じ平均 $q$ の分布について最小にするのは、凹関数 $y^s$ の弦に乗る端点混合。それを $q^s$ で割った式を $q$ で最小化すると
+と置くと $Cw=xe$、$C^2=X+Y$ である。$P=I,C,A$ の順に、実双線形形式 $(u,v)\mapsto\operatorname{Re}\langle u,Pv\rangle$ にコーシー・シュワルツの不等式を使うと、
 
 ```math
- J(s)=\frac{1}{R-1}
- \left(\frac{R-R^s}{1-s}\right)^{1-s}
- \left(\frac{R^s-1}{s}\right)^s.
+c^2\le x+q,\qquad x^2\le cxd,\qquad d^2\le (1-b)x.
 ```
 
-最小点は $q_*=s(R-R^s)/[(1-s)(R^s-1)]$。$sR+1-s\ge R^s$ と $(1-s)R+s\ge R^{1-s}$ より区間内にある。
-
-$b=\log R/2$、$f(t)=t\log(\sinh(bt)/(bt))$ と置き、$t=0$ は連続延長する。代入すると $D(s)=-\log J(s)=f(1)-f(s)-f(1-s)$、$D(1/2)=\log\cosh(b/2)$。末尾の微分計算により $f^{(4)}\le0$、従って $D^{(4)}\ge0$。
-
-$H(s)=-s\log s-(1-s)\log(1-s)$ とし、$F=D$ または $F=-H$ とする。どちらも $d(z)=F((1-z)/2)$ は偶関数で $d^{(4)}\ge0$。よって $d'''(0)=0$ から $d''$ は $0\le z<1$ で非減少、$d'(0)=0$ から $zd''(z)-d'(z)\ge0$。これは $d(\sqrt w)$ の二階導関数の符号だから、連続延長して端点を結ぶ弦で上から押さえられる。$d(1)=0$ を使うと
+ここでベクトルの組はそれぞれ $(e,Ce)$、$(e,w)$、$(e,Ce)$。中央の式では $\langle w,Cw\rangle=xd$ を使った。$x>0$ だから $x\le cd$、従って $x^2\le (x+q)(1-b)x$ となり、
 
 ```math
- D(s)\le4s(1-s)\log\cosh(\log R/4),\qquad
- H(s)\ge4s(1-s)\log2.
+(x+q)b\le q.
 ```
 
-従って $\cosh(\log R/4)\le2$、すなわち $R\le97+56\sqrt3\approx193.994845$ なら $D(s)\le H(s)$、必要な行評価が全指数で従う。逆にこれを超えると $s=1/2,\ q=x=\sqrt R$ の端点混合で行評価は破れる。
+を得る。$C$ の逆行列は不要である。
 
-境界 $97+56\sqrt3\approx193.994845$ は行ごとのスカラー評価の最良値で、ちょうど194倍ではその評価が破れる。行列不等式そのものへの反例ではない。実際、$Y$ の固有値が二種類だけなら、別の証明でスペクトル幅に制限を置かずに示せる。
+$Y$ の正規直交固有基底 $(v_j)$ と対応する固有値 $y_j$ に対し、重み $|\langle e,v_j\rangle|^2$ の和は $1$。$Y$ は $\ker C$ 上で消え、その直交補空間ではスペクトルが $[m,M]$ に含まれる。従って区間外の固有値に対応する $v_j$ は $\ker C$ に属する。このとき $Xv_j=0$ かつ $x>0$ なので重みはゼロである。よってこの分布に従う確率変数 $y$ は確率 $1$ で $[m,M]$ に入り、平均は $q\ge m>0$ となる。
 
-## 補足：四階導関数の符号
-
-$g(z)=z\log(\sinh z/z)$ とおくと、直接微分で
+この行のトレースへの寄与はそれぞれ $x^{1+s}b$ と $x\,\mathbb E[y^s]$。従って、次を示せば十分である。
 
 ```math
- -\tfrac12g^{(4)}(z)z^3\sinh^4z
- =\sinh^4z-2z^3\sinh(2z)+z^4(\cosh(2z)+2).
+\frac{x^s q}{x+q}\le\mathbb E[y^s].
 ```
 
-右辺の級数は偶関数で、4次と6次の係数は相殺される。$2n\ge8$ 次では $z^4\cosh(2z)$ の係数は負項の絶対値の $(2n-3)/4>1$ 倍で、$\sinh^4z$ の係数も非負。従って $f^{(4)}\le0$、$D^{(4)}\ge0$。
+## 証明：全指数を一つの区間で扱う
+
+$x,q,y$ を $m$ で割り、正規化した区間を $[1,R]$ まで広げる。ここで
+
+```math
+R=(2+\sqrt3)^4=97+56\sqrt3,\qquad a=\tfrac12\log R,\qquad \cosh(a/2)=2.
+```
+
+$t=1-s$ と置く。区間の両端で $y^s$ のグラフを結ぶ弦から $\mathbb E[y^s]\ge\alpha+\beta q$ が得られる。係数は
+
+```math
+\alpha=\frac{R-R^s}{R-1}=\frac{e^{as}\sinh(at)}{\sinh a},\qquad
+\beta=\frac{R^s-1}{R-1}=\frac{e^{-at}\sinh(as)}{\sinh a}.
+```
+
+である。$x+q$ と $\alpha+\beta q$ に重み付き相加相乗平均の不等式を使うと、
+
+```math
+\frac{x^s q}{x+q}\le s^s t^t q^s,\qquad
+\alpha+\beta q\ge\frac{\alpha^t\beta^s}{t^t s^s}\,q^s.
+```
+
+従って $t\log\alpha+s\log\beta\ge2(s\log s+t\log t)$ を示せばよい。係数を代入すると指数関数から来る項が消え、次の式と同値になる。
+
+```math
+D(s):=F(s)+F(1-s)-\log\sinh a\ge0,\qquad
+F(u)=u\log\frac{\sinh(au)}{u^2},\quad F(0)=0.
+```
+
+$u\downarrow0$ のとき $\sinh(au)/u\to a$、$u\log u\to0$ だから、$F$ は原点でも連続である。$D(1)=0$ であり、$\sinh a=4\sinh(a/2)$ から $D(1/2)=0$。対称性より $D'(1/2)=0$ でもある。
+
+$u>0$ に対し $z=au$ と置き、四階まで微分して平方完成すると、
+
+```math
+\begin{aligned}
+-u^3\sinh^4 z\,F^{(4)}(u)
+&=4z^2(z\cosh z-\sinh z)^2\\
+&\quad+4\sinh^2 z\,(\sinh^2 z-z^2)+2z^4\ge0.
+\end{aligned}
+```
+
+最後の不等式では $\sinh z\ge z$ を使った。従って $F'''$ は非増加であり、$1/2\le s<1$ では $D'''(s)=F'''(s)-F'''(1-s)\le0$。つまり $D''$ はこの範囲で非増加となる。
+
+もし $1/2<s<1$ で $D(s)<0$ なら、$[1/2,s]$ と $[s,1]$ に平均値の定理を適用すると $1/2<p<s<r<1$ で $D'(p)<0<D'(r)$ となる点がある。さらに $[1/2,p]$ と $[p,r]$ に同じ定理を適用すると、$D''$ が負の値を取った後に正の値を取ることになり、矛盾する。残りの半区間は対称性で従う。これで各行の評価が得られたので、$x$ を掛けて全行で和を取れば定理が従う。
+
+## 行評価の最適性
+
+$u=\sqrt m$、$v=\sqrt M$ と置く。定理の境界を超えると $(u+v)^2>16uv$ となる。$u^2,v^2$ にそれぞれ確率 $v/(u+v),u/(u+v)$ を割り当てると $q=uv$。$s=1/2$、$x=q$ として、
+
+```math
+\mathbb E\sqrt y=\frac{2uv}{u+v}<\frac{\sqrt{uv}}{2}=\frac{\sqrt{x}\,q}{x+q}.
+```
+
+従ってスカラーの行評価は破れる。ただし、これらの値を実際の行列で実現できるとは限らず、行列不等式そのものへの反例ではない。
 
 ## Leanで検証した範囲
 
-[Proof.lean](Proof.lean)：`bounded_spread16`、`half_spread`、`half_window_iff`、`half_window_obstruction`。検証対象は有限配列とスカラーの障害例。作用素からの移行と全指数の鋭い境界は本文の手書き証明。
+[Proof.lean](Proof.lean) の `trace_inequality` が定理全体に対応する。`spow` はスペクトル分解によるべき、`SupportedBand` は $C$ の核の固有ベクトルを除いたスペクトル条件を表す。`matrix_of_row_test` で作用素から行評価に帰着し、`window_all` と `row_test_sharp` で全指数についての上界を示す。`row_test_failure` は、境界を超えると二点分布で行評価が破れることを示す。スペクトル条件を課さない元の問いは、ここでは解決していない。
 
 ## 記録にある着想
 
-$X=CAC$、$Y=CBC$、$C=(X+Y)^{1/2}$ という置換は [元投稿の Joseph Van Name のコメント](https://mathoverflow.net/questions/431996/a-matrix-inequality) にある。初期の二固有値版では、固有基底での展開と重み付き相加相乗平均に加え、二点上なら $y^s$ が一次式と一致することを使った。当初あったトレースの並べ替えの誤りは、のちに作用素ノルム評価へ差し替えた。一般のスペクトルへ広げる段階で、端点混合による行評価の最適化に移り、鋭い境界 $97+56\sqrt3$ を得たあとで、全指数を扱う16倍の配列版を Lean で形式化した。
+$X=CAC$、$Y=CBC$、$C=(X+Y)^{1/2}$ という置換は [元投稿の Joseph Van Name のコメント](https://mathoverflow.net/questions/431996/a-matrix-inequality) にある。初期の二固有値版では、固有基底での展開と重み付き相加相乗平均に加え、二点上なら $y^s$ が一次式と一致することを使った。当初あったトレースの並べ替えの誤りは、のちに作用素ノルム評価へ差し替えた。一般のスペクトルへ広げる段階で、端点混合による行評価の最適化に移り、鋭い境界 $97+56\sqrt3$ を得たあとで、全指数を扱う16倍の配列版を Lean で形式化した。本文はその後、全体の形式化にあたって簡略化した証明である。コーシー・シュワルツの不等式を三度使って逆行列を避け、対数の項をまとめて四階導関数の符号を直接確かめた。
 
 ## 参考文献・形式化
 

@@ -1,3 +1,4 @@
+import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
@@ -910,6 +911,666 @@ theorem count_bound_two : CountBound 2 := by
       exact he.ge
 
 #print axioms count_bound_two
+end
+end Research.Entropy
+
+
+/-! ## The common-parameter binomial entropy bound
+Following Shepp–Olkin, §3, Theorem 4: split the entropy into two
+copies of a concave function, related by p ↔ 1-p. -/
+namespace Research.Entropy
+open Finset Real
+noncomputable section
+
+def biased (n : ℕ) (a : ℝ) (j : Fin (n+1)) : ℝ :=
+  (n.choose j.val : ℝ) * a^j.val * (1-a)^(n-j.val)
+
+theorem biased_pos (n : ℕ) {a : ℝ} (ha : a ∈ Set.Ioo (0:ℝ) 1) (j : Fin (n+1)) :
+    0 < biased n a j := by
+  have h := Nat.choose_pos (Nat.le_of_lt_succ j.isLt)
+  have h1 := ha.1
+  have h2 := sub_pos.mpr ha.2
+  unfold biased
+  positivity
+
+@[simp] theorem biased_zero (a : ℝ) : biased 0 a = fun _ => 1 := by
+  funext j
+  fin_cases j
+  simp [biased]
+
+theorem biased_succ (n : ℕ) (a : ℝ) : biased (n+1) a = step (biased n a) a := by
+  funext j
+  unfold step mix
+  have pu (u : Fin (n+1)) : pad (biased n a) u.castSucc = biased n a u := by simp [pad]
+  have su (u : Fin (n+1)) : shift (biased n a) u.succ = biased n a u := by simp [shift]
+  refine Fin.cases ?_ (fun i => ?_) j
+  · have pz : pad (biased n a) 0 = biased n a 0 := pu 0
+    rw [pz]
+    simp [shift, biased, pow_succ]
+    ring
+  · rw [su]
+    refine Fin.lastCases ?_ (fun k => ?_) i
+    · simp [pad, biased, pow_succ]
+      ring
+    · rw [Fin.succ_castSucc, pu]
+      simp [biased, Nat.choose_succ_succ]
+      rw [show n-k.val = n-(k.val+1)+1 from by omega, pow_succ, pow_succ]
+      ring
+
+theorem biased_count (n : ℕ) {a : ℝ} (ha : a ∈ Set.Icc (0 : ℝ) 1) :
+    Count n (biased n a) := by
+  induction n with
+  | zero => rw [biased_zero]; exact .empty
+  | succ n ih => rw [biased_succ]; exact .next ih ha
+
+theorem biased_half (n : ℕ) : biased n (1/2) = fair n := by
+  induction n with
+  | zero => rw [biased_zero]; funext j; fin_cases j; simp [fair]
+  | succ n ih => rw [biased_succ, ih, step_fair]
+
+namespace Bias
+def E (n : ℕ) (f : ℕ → ℝ) (a : ℝ) := ∑ j, biased n a j * f j.val
+
+lemma E_succ (n : ℕ) (f : ℕ → ℝ) (a : ℝ) :
+    E (n+1) f a = (1-a) * E n f a + a * E n (fun j => f (j+1)) a := by
+  unfold E
+  rw [biased_succ]
+  simp only [step, mix, add_mul, mul_assoc, sum_add_distrib, ← mul_sum]
+  congr 2
+  · rw [Fin.sum_univ_castSucc]
+    simp [pad]
+  · rw [Fin.sum_univ_succ]
+    simp [shift]
+
+
+def diff (f : ℕ → ℝ) (k : ℕ) := f (k+1) - f k
+
+lemma E_diff (n : ℕ) (f : ℕ → ℝ) (a : ℝ) :
+    E n (diff f) a = E n (fun k => f (k+1)) a - E n f a := by
+  simp [E, diff, mul_sub, sum_sub_distrib]
+
+lemma E_zero (f : ℕ → ℝ) (a : ℝ) : E 0 f a = f 0 := by simp [E]
+
+lemma E_deriv (n : ℕ) (f : ℕ → ℝ) (a : ℝ) :
+    HasDerivAt (E (n+1) f) (((n : ℝ)+1) * E n (diff f) a) a := by
+  induction n generalizing f with
+  | zero =>
+    simp only [funext (E_succ 0 f), E_zero, diff, Nat.cast_zero, zero_add, one_mul]
+    convert (((hasDerivAt_id' a).const_sub 1).mul_const (f 0)).add
+      ((hasDerivAt_id' a).mul_const (f 1)) using 1
+    ring
+  | succ n ih =>
+    rw [funext (E_succ (n+1) f)]
+    convert (((hasDerivAt_id' a).const_sub 1).mul (ih f)).add
+      ((hasDerivAt_id' a).mul (ih (fun k => f (k+1)))) using 1
+    rw [E_succ n (diff f), Nat.cast_succ]
+    have hd := E_diff (n+1) f a
+    rw [E_succ n (diff f)] at hd
+    change (1-a)*E n (diff f) a + a*E n (diff (fun k => f (k+1))) a = _ at hd
+    rw [show (fun k => diff f (k+1)) = diff (fun k => f (k+1)) from rfl]
+    linarith only [hd]
+
+lemma E_mean (n : ℕ) {a : ℝ} (ha : a ∈ Set.Icc (0:ℝ) 1) :
+    E n (fun k => k) a = n*a := by
+  induction n with
+  | zero => simp [E_zero]
+  | succ n ih =>
+    rw [E_succ, ih]
+    have h : E n (fun k => ((k+1 : ℕ) : ℝ)) a = n*a + 1 := by
+      unfold E at ih ⊢
+      simp only [Nat.cast_add, Nat.cast_one, mul_add, mul_one, sum_add_distrib, ih,
+        count_mass (biased_count n ha)]
+    rw [h, Nat.cast_succ]
+    ring
+
+
+def lf (k : ℕ) := log (k.factorial : ℝ)
+
+lemma diff_lf (k : ℕ) : diff lf k = log (k+1 : ℝ) := by
+  have hk : (k.factorial : ℝ) ≠ 0 := by exact_mod_cast (Nat.factorial_pos k).ne'
+  simp only [diff, lf, Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ,
+    Real.log_mul (by positivity : (k : ℝ) + 1 ≠ 0) hk]
+  ring
+
+lemma diff2_bound (k : ℕ) : diff (diff lf) k ≤ 1 / (k+1 : ℝ) := by
+  rw [diff, diff_lf, diff_lf, Nat.cast_succ, ← Real.log_div (by positivity) (by positivity)]
+  exact (Real.log_le_sub_one_of_pos (by positivity)).trans_eq (by field_simp)
+
+lemma w_shift (n : ℕ) (a : ℝ) (j : Fin (n+1)) :
+    (((n : ℝ)+1) * a) * (biased n a j * (1 / (j.val + 1 : ℝ))) =
+      biased (n+1) a j.succ := by
+  have hc : ((n : ℝ)+1)*(n.choose j.val : ℝ) =
+      ((n+1).choose (j.val+1) : ℝ) * (j.val + 1 : ℝ) := by
+    exact_mod_cast Nat.succ_mul_choose_eq n j.val
+  simp only [biased, Fin.val_succ, Nat.add_sub_add_right, pow_succ]
+  field_simp
+  linear_combination (a^j.val * a * (1-a)^(n-j.val)) * hc
+
+lemma weighted_E_bound (n : ℕ) {a : ℝ} (ha : a ∈ Set.Icc (0 : ℝ) 1) :
+    (((n : ℝ)+1) * a) * E n (diff (diff lf)) a ≤ 1 := by
+  have he : E n (diff (diff lf)) a ≤ E n (fun k => 1 / (k+1 : ℝ)) a := by
+    apply sum_le_sum
+    intro j _
+    exact mul_le_mul_of_nonneg_left (diff2_bound j.val) (count_nonneg (biased_count n ha) j)
+  have h1 := count_mass (biased_count (n+1) ha)
+  rw [Fin.sum_univ_succ] at h1
+  have h2 := count_nonneg (biased_count (n+1) ha) 0
+  have ha0 := ha.1
+  refine (mul_le_mul_of_nonneg_left he (by positivity)).trans ?_
+  rw [E, Finset.mul_sum]
+  simp_rw [w_shift]
+  linarith
+
+
+def G (n : ℕ) (a : ℝ) := E n lf a - (n:ℝ) * (a * log a)
+def D (n : ℕ) (a : ℝ) := ((n:ℝ)+1) * (E n (diff lf) a - (log a + 1))
+def DD (n : ℕ) (a : ℝ) := ((n:ℝ)+1) * ((n:ℝ) * E (n-1) (diff (diff lf)) a - a⁻¹)
+
+lemma G_deriv (n : ℕ) {a : ℝ} (ha : 0 < a) :
+    HasDerivAt (G (n+1)) (D n a) a := by
+  unfold G D
+  convert (E_deriv n lf a).sub ((Real.hasDerivAt_mul_log ha.ne').const_mul ((n+1 : ℕ) : ℝ)) using 1
+  rw [Nat.cast_succ]
+  ring
+
+lemma D_deriv (n : ℕ) {a : ℝ} (ha : 0 < a) :
+    HasDerivAt (D n) (DD n a) a := by
+  have hd : HasDerivAt (E n (diff lf)) ((n:ℝ) * E (n-1) (diff (diff lf)) a) a := by
+    cases n with
+    | zero =>
+      simp only [funext (E_zero (diff lf)), Nat.cast_zero, zero_mul]
+      exact hasDerivAt_const a _
+    | succ n => simpa only [Nat.cast_succ, Nat.add_sub_cancel] using E_deriv n (diff lf) a
+  exact (hd.sub ((Real.hasDerivAt_log ha.ne').add_const 1)).const_mul ((n:ℝ)+1)
+
+lemma DD_nonpos (n : ℕ) {a : ℝ} (ha : a ∈ Set.Ioo (0:ℝ) 1) : DD n a ≤ 0 := by
+  refine mul_nonpos_of_nonneg_of_nonpos (by positivity : 0 ≤ (n:ℝ)+1) (sub_nonpos.mpr ?_)
+  cases n with
+  | zero => simp; exact ha.1.le
+  | succ n =>
+    rw [Nat.cast_succ, Nat.add_sub_cancel, ← one_div, le_div_iff₀ ha.1]
+    convert weighted_E_bound n (Set.Ioo_subset_Icc_self ha) using 1
+    ring
+
+lemma G_concave (n : ℕ) : ConcaveOn ℝ (Set.Icc (0:ℝ) 1) (G n) := by
+  cases n with
+  | zero =>
+    rw [show G 0 = (fun _ => lf 0) from by funext a; simp [G, E_zero]]
+    exact concaveOn_const _ (convex_Icc _ _)
+  | succ n =>
+    have hc : Continuous (E (n+1) lf) := continuous_iff_continuousAt.mpr fun x => (E_deriv n lf x).continuousAt
+    refine concaveOn_of_hasDerivWithinAt2_nonpos (convex_Icc _ _) (f' := D n) (f'' := DD n)
+      ((hc.sub (continuous_const.mul Real.continuous_mul_log)).continuousOn) ?_ ?_ ?_
+    · rw [interior_Icc]
+      exact fun _ h => (G_deriv n h.1).hasDerivWithinAt
+    · rw [interior_Icc]
+      exact fun _ h => (D_deriv n h.1).hasDerivWithinAt
+    · rw [interior_Icc]
+      exact fun _ h => DD_nonpos n h
+
+
+lemma G_as_expectation (n : ℕ) {a : ℝ} (ha : a ∈ Set.Icc (0:ℝ) 1) :
+    G n a = E n (fun k => lf k - k * log a) a := by
+  have h := E_mean n ha
+  unfold G E at *
+  simp only [mul_sub, sum_sub_distrib, ← mul_assoc, ← sum_mul, h]
+
+lemma E_rev (n : ℕ) (f : ℕ → ℝ) (a : ℝ) :
+    E n f (1-a) = E n (fun k => f (n-k)) a := by
+  refine Fintype.sum_equiv Fin.revPerm _ _ ?_
+  intro j
+  have h : j.val ≤ n := Nat.le_of_lt_succ j.isLt
+  simp only [biased, Fin.revPerm_apply, Fin.val_rev, Nat.add_sub_add_right, Nat.add_sub_cancel, Nat.sub_sub_self h,
+    Nat.choose_symm h, sub_sub_cancel]
+  ring
+
+lemma log_choose (n k : ℕ) (hk : k ≤ n) :
+    log (n.choose k : ℝ) + lf k + lf (n-k) = lf n := by
+  have h : (n.choose k : ℝ) * k.factorial * (n-k).factorial = n.factorial := by
+    exact_mod_cast Nat.choose_mul_factorial_mul_factorial hk
+  have h1 : (0 : ℝ) < n.choose k := by exact_mod_cast Nat.choose_pos hk
+  have h2 : (0 : ℝ) < k.factorial := by exact_mod_cast Nat.factorial_pos k
+  have h3 : (0 : ℝ) < (n-k).factorial := by exact_mod_cast Nat.factorial_pos (n-k)
+  unfold lf
+  rw [← Real.log_mul h1.ne' h2.ne', ← Real.log_mul (mul_pos h1 h2).ne' h3.ne', h]
+
+lemma log_cell (n : ℕ) (a : ℝ) (j : Fin (n+1)) :
+    -(biased n a j * log (biased n a j)) =
+      biased n a j * (lf j.val - j.val * log a) +
+      biased n a j * (lf (n-j.val) - ((n-j.val : ℕ) : ℝ) * log (1-a)) -
+      biased n a j * lf n := by
+  by_cases h : biased n a j = 0
+  · simp [h]
+  unfold biased at h ⊢
+  obtain ⟨hx, hy⟩ := mul_ne_zero_iff.mp h
+  obtain ⟨hz, hw⟩ := mul_ne_zero_iff.mp hx
+  rw [Real.log_mul hx hy, Real.log_mul hz hw, Real.log_pow, Real.log_pow,
+    ← log_choose n j.val (Nat.le_of_lt_succ j.isLt)]
+  ring
+
+lemma split_entropy (n : ℕ) {a : ℝ} (ha : a ∈ Set.Icc (0:ℝ) 1) :
+    entropy (biased n a) = G n a + G n (1-a) - lf n := by
+  have hb : 1-a ∈ Set.Icc (0:ℝ) 1 := ⟨sub_nonneg.mpr ha.2, sub_le_self _ ha.1⟩
+  rw [G_as_expectation n ha, G_as_expectation n hb, E_rev]
+  unfold entropy E
+  simp_rw [log_cell, sum_sub_distrib, sum_add_distrib, ← sum_mul, count_mass (biased_count n ha),
+    one_mul]
+
+
+end Bias
+
+/-- The entropy of a binomial law is maximal at the fair bias, including
+the deterministic endpoints and the degenerate case of zero coins. -/
+theorem biased_bound (n : ℕ) (a : ℝ) (ha : a ∈ Set.Icc (0:ℝ) 1) :
+    entropy (biased n a) ≤ hbin n := by
+  have hb : 1-a ∈ Set.Icc (0:ℝ) 1 := ⟨sub_nonneg.mpr ha.2, sub_le_self _ ha.1⟩
+  have h := (Bias.G_concave n).2 ha hb (show (0:ℝ) ≤ 1/2 from by norm_num)
+    (show (0:ℝ) ≤ 1/2 from by norm_num) (by norm_num)
+  simp only [smul_eq_mul] at h
+  rw [show 1/2*a + 1/2*(1-a) = 1/2 from by ring] at h
+  change _ ≤ entropy (fair n)
+  rw [← biased_half, Bias.split_entropy n ha, Bias.split_entropy n (by constructor <;> norm_num),
+    show (1:ℝ)-1/2 = 1/2 from by norm_num]
+  linarith only [h]
+
+#print axioms biased_bound
+end
+end Research.Entropy
+
+/-! ## Log-concavity and the two-coin transfer -/
+namespace Research.Entropy
+open Finset Real
+noncomputable section
+variable {n : ℕ}
+
+/-- Extend a count vector by zero to the whole integer lattice. -/
+def lattice (q : Fin (n+1) → ℝ) (i : ℤ) :=
+  if hi : 0 ≤ i ∧ i < (n:ℤ)+1 then q ⟨i.toNat, by omega⟩ else 0
+
+theorem lattice_val (q : Fin (n+1) → ℝ) (i : Fin (n+1)) :
+    lattice q i.val = q i := by
+  have h : 0 ≤ (i.val:ℤ) ∧ (i.val:ℤ) < (n:ℤ)+1 := by omega
+  simp [lattice, h]
+
+theorem lattice_nonneg {q : Fin (n+1) → ℝ} (hq : Count n q) (i : ℤ) :
+    0 ≤ lattice q i := by
+  unfold lattice
+  split
+  · exact count_nonneg hq _
+  · exact le_rfl
+
+theorem lattice_step (q : Fin (n+1) → ℝ) (t : ℝ) (i : ℤ) :
+    lattice (step q t) i = (1-t)*lattice q i + t*lattice q (i-1) := by
+  by_cases h : 0 ≤ i ∧ i < (n:ℤ)+2
+  · let j : Fin (n+2) := ⟨i.toNat, by omega⟩
+    have he : i = (j.val:ℤ) := by dsimp [j]; omega
+    rw [he, lattice_val]
+    have left (a : Fin (n+2)) : pad q a = lattice q a.val := by
+      refine Fin.lastCases ?_ (fun b => ?_) a
+      · simp [pad, lattice]
+      · simp only [pad, Fin.snoc_castSucc, Fin.coe_castSucc, lattice_val]
+    have right (a : Fin (n+2)) : shift q a = lattice q (a.val-1 : ℤ) := by
+      refine Fin.cases ?_ (fun b => ?_) a
+      · simp [shift, lattice]
+      · simp [shift, lattice_val]
+    rw [step, mix, left, right]
+  · have h0 : ¬ (0 ≤ i ∧ i < ((n+1:ℕ):ℤ)+1) := by omega
+    have h1 : ¬ (0 ≤ i ∧ i < (n:ℤ)+1) := by omega
+    have h2 : ¬ (0 ≤ i-1 ∧ i-1 < (n:ℤ)+1) := by omega
+    simp only [lattice, dif_neg h0, dif_neg h1, dif_neg h2, mul_zero, add_zero]
+
+/-- This cross-product form includes the absence of internal holes. -/
+def CrossLC (q : Fin (n+1) → ℝ) :=
+  ∀ i j : ℤ, i ≤ j → lattice q (i-1) * lattice q (j+1) ≤ lattice q i * lattice q j
+
+theorem CrossLC.step_preserves {q : Fin (n+1) → ℝ} (hl : CrossLC q) {a : ℝ}
+    (ha : a ∈ Set.Icc (0 : ℝ) 1) : CrossLC (step q a) := by
+  intro i j hij
+  have h0 := hl i j hij
+  have h1 := hl (i-1) (j-1) (by omega)
+  rw [sub_add_cancel] at h1
+  have h2 : lattice q (i-1-1)*lattice q (j+1) ≤ lattice q i * lattice q (j-1) := by
+    apply le_trans (hl (i-1) j (by omega))
+    by_cases h : i = j
+    · subst j
+      exact le_of_eq (mul_comm _ _)
+    · simpa only [sub_add_cancel] using hl i (j-1) (by omega)
+  simp only [lattice_step, add_sub_cancel_right]
+  have h3 := mul_le_mul_of_nonneg_left h0 (sq_nonneg (1-a))
+  have h4 := mul_le_mul_of_nonneg_left h1 (sq_nonneg a)
+  have h5 := mul_le_mul_of_nonneg_left h2 (mul_nonneg (sub_nonneg.mpr ha.2) ha.1)
+  linarith only [h3,h4,h5]
+
+theorem count_crossLC {q : Fin (n+1) → ℝ} (hq : Count n q) : CrossLC q := by
+  induction hq with
+  | empty =>
+    intro i j hij
+    unfold lattice
+    split_ifs <;> first | omega | norm_num
+  | next _ ha ih => exact ih.step_preserves ha
+
+/-- Expand the expectation of a test function after one Bernoulli convolution. -/
+theorem step_test (q : Fin (n+1) → ℝ) (p : ℝ) (f : ℤ → ℝ) :
+    ∑ j, step q p j * f j.val =
+    ∑ i, q i * ((1-p)*f i.val + p*f (i.val+1 : ℤ)) := by
+  simp only [step, mix, add_mul, sum_add_distrib, mul_add]
+  rw [Fin.sum_univ_castSucc (fun j => (1-p)*pad q j * f j.val),
+    Fin.sum_univ_succ (fun j => p*shift q j * f j.val)]
+  simp only [pad, shift, Fin.snoc_castSucc, Fin.snoc_last, Fin.cons_zero, Fin.cons_succ,
+    Fin.coe_castSucc, Fin.val_succ, Nat.cast_add, Nat.cast_one, mul_zero, zero_mul,
+    zero_add, add_zero]
+  congr 1 <;> apply sum_congr rfl <;> intro i _ <;> ring
+
+theorem step_two_test (q : Fin (n+1) → ℝ) (x y : ℝ) (f : ℤ → ℝ) :
+    ∑ j, step (step q x) y j * f j.val =
+    ∑ i, q i * ((1-x-y+x*y)*f i.val +
+      (x+y-2*x*y)*f (i.val+1 : ℤ) + x*y*f (i.val+2 : ℤ)) := by
+  rw [step_test, step_test q x (fun i => (1-y) * f i + y * f (i+1))]
+  apply sum_congr rfl
+  intro i _
+  rw [show (i.val:ℤ)+1+1 = i.val+2 by omega]
+  ring
+
+/-- A transfer towards equality changes the law by a multiple of the
+second difference of the original count law, expressed in dual form. -/
+theorem transfer_test (q : Fin (n+1) → ℝ) (p t x y : ℝ) (hs : p+t = x+y)
+    (f : ℤ → ℝ) :
+    (∑ j, step (step q x) y j * f j.val) -
+    (∑ j, step (step q p) t j * f j.val) =
+    ∑ i, (x*y-p*t) * q i * (f i.val + f (i.val+2 : ℤ) - 2*f (i.val+1 : ℤ)) := by
+  rw [step_two_test, step_two_test, ← sum_sub_distrib]
+  apply sum_congr rfl
+  intro i _
+  rw [show p = x+y-t by linarith]
+  ring
+
+private theorem lattice_step_two (q : Fin (n+1) → ℝ) (x y : ℝ) (i : ℤ) :
+    lattice (step (step q x) y) i =
+    (1-x)*(1-y)*lattice q i + ((1-x)*y+x*(1-y))*lattice q (i-1) +
+    x*y*lattice q (i-2) := by
+  simp only [lattice_step, show i-1-1 = i-2 by omega]
+  ring
+
+private theorem lattice_positive {q : Fin (n+1) → ℝ} (hq : Count n q) {x y : ℝ}
+    (hx : x ∈ Set.Ioo (0 : ℝ) 1) (hy : y ∈ Set.Ioo (0 : ℝ) 1) (i : ℤ)
+    (h : 0 < lattice q i ∨ 0 < lattice q (i-1) ∨ 0 < lattice q (i-2)) :
+    0 < lattice (step (step q x) y) i := by
+  rw [lattice_step_two]
+  have hx0 := hx.1
+  have hy0 := hy.1
+  have hx1 := sub_pos.mpr hx.2
+  have hy1 := sub_pos.mpr hy.2
+  have h0 := lattice_nonneg hq i
+  have h1 := lattice_nonneg hq (i-1)
+  have h2 := lattice_nonneg hq (i-2)
+  rcases h with h|h|h <;> positivity
+
+theorem transfer_support {q : Fin (n+1) → ℝ} (hq : Count n q)
+    {x y : ℝ} (hx : x ∈ Set.Ioo (0 : ℝ) 1) (hy : y ∈ Set.Ioo (0 : ℝ) 1)
+    (p t : ℝ) (j : Fin (n+3)) :
+    step (step q x) y j = 0 → step (step q p) t j = 0 := by
+  intro hz
+  rw [← lattice_val (step (step q x) y) j] at hz
+  rw [← lattice_val (step (step q p) t) j]
+  have h : ¬(0 < lattice q j.val ∨ 0 < lattice q (j.val-1 : ℤ) ∨
+      0 < lattice q (j.val-2 : ℤ)) := fun he => (lattice_positive hq hx hy j.val he).ne hz.symm
+  push_neg at h
+  rw [lattice_step_two, le_antisymm h.1 (lattice_nonneg hq _),
+    le_antisymm h.2.1 (lattice_nonneg hq _), le_antisymm h.2.2 (lattice_nonneg hq _)]
+  ring
+
+theorem transfer_log {q : Fin (n+1) → ℝ} (hq : Count n q)
+    {x y : ℝ} (hx : x ∈ Set.Ioo (0 : ℝ) 1) (hy : y ∈ Set.Ioo (0 : ℝ) 1)
+    (i : Fin (n+1)) (hi : 0 < q i) :
+    let g := fun j => log (lattice (step (step q x) y) j)
+    g i.val + g (i.val+2 : ℤ) ≤ 2*g (i.val+1 : ℤ) := by
+  dsimp only
+  have he : 0 < lattice q i.val := by rwa [lattice_val]
+  have hu := lattice_positive hq hx hy i.val (Or.inl he)
+  have hv := lattice_positive hq hx hy (i.val+1 : ℤ) (Or.inr (Or.inl (by simpa using he)))
+  have hw := lattice_positive hq hx hy (i.val+2 : ℤ) (Or.inr (Or.inr (by simpa using he)))
+  have hc := count_crossLC ((hq.next (Set.Ioo_subset_Icc_self hx)).next
+    (Set.Ioo_subset_Icc_self hy)) (i.val+1 : ℤ) (i.val+1 : ℤ) le_rfl
+  rw [add_sub_cancel_right, show (i.val:ℤ)+1+1=i.val+2 by omega] at hc
+  have hl := Real.log_le_log (mul_pos hu hw) hc
+  rw [Real.log_mul hu.ne' hw.ne', Real.log_mul hv.ne' hv.ne'] at hl
+  linarith
+
+/-- Move two biases inward while preserving their sum. All other coin
+biases may include 0 or 1. The new two biases are interior. -/
+theorem pair_transfer {q : Fin (n+1) → ℝ} (hq : Count n q)
+    {p t x y : ℝ} (hp : p ∈ Set.Icc (0 : ℝ) 1) (ht : t ∈ Set.Icc (0 : ℝ) 1)
+    (hx : x ∈ Set.Ioo (0 : ℝ) 1) (hy : y ∈ Set.Ioo (0 : ℝ) 1)
+    (hs : p+t = x+y) (hd : p*t ≤ x*y) :
+    entropy (step (step q p) t) ≤ entropy (step (step q x) y) := by
+  have ho := (hq.next hp).next ht
+  have hn := (hq.next (Set.Ioo_subset_Icc_self hx)).next (Set.Ioo_subset_Icc_self hy)
+  let P := step (step q p) t
+  let Q := step (step q x) y
+  let g := fun j => log (lattice Q j)
+  have hc : (∑ j, Q j * g j.val) - (∑ j, P j * g j.val) ≤ 0 := by
+    rw [transfer_test q p t x y hs g]
+    apply sum_nonpos
+    intro i _
+    rcases (count_nonneg hq i).eq_or_lt with hi|hi
+    · simp [← hi]
+    · exact mul_nonpos_of_nonneg_of_nonpos
+        (mul_nonneg (sub_nonneg.mpr hd) hi.le) (sub_nonpos.mpr (transfer_log hq hx hy i hi))
+  simp only [g, lattice_val] at hc
+  have htan : entropy P ≤ ∑ j, (-(P j * log (Q j)) + Q j - P j) :=
+    sum_le_sum fun j _ => tangent (count_nonneg ho j) (count_nonneg hn j)
+      (transfer_support hq hx hy p t j)
+  have hQ : ∑ j, Q j = 1 := count_mass hn
+  have hP : ∑ j, P j = 1 := count_mass ho
+  rw [sum_sub_distrib, sum_add_distrib, sum_neg_distrib, hQ, hP] at htan
+  change entropy P ≤ entropy Q
+  unfold entropy at htan ⊢
+  rw [sum_neg_distrib] at htan
+  rw [sum_neg_distrib, sum_neg_distrib]
+  linarith only [hc, htan]
+
+/-! ## Equalizing a finite list in finitely many transfers -/
+
+def biases : List ℝ → ℤ → ℝ
+  | [], i => if i = 0 then 1 else 0
+  | a :: l, i => (1-a)*biases l i + a*biases l (i-1)
+
+def valid (l : List ℝ) := ∀ x ∈ l, x ∈ Set.Icc (0 : ℝ) 1
+
+theorem valid_cons {x : ℝ} {l : List ℝ} :
+    valid (x :: l) ↔ x ∈ Set.Icc (0 : ℝ) 1 ∧ valid l := by
+  simp [valid]
+
+theorem valid_append {l k : List ℝ} : valid (l ++ k) ↔ valid l ∧ valid k := by
+  simp only [valid, List.mem_append]
+  exact ⟨fun h => ⟨fun x hx => h x (Or.inl hx), fun x hx => h x (Or.inr hx)⟩,
+    fun h x hx => hx.elim (h.1 x) (h.2 x)⟩
+
+theorem valid_perm {l k : List ℝ} (hp : List.Perm l k) (h : valid l) : valid k :=
+  fun x hx => h x (hp.mem_iff.mpr hx)
+
+theorem biases_perm {l k : List ℝ} (hp : List.Perm l k) : biases l = biases k := by
+  induction hp with
+  | nil => rfl
+  | cons a _ ih => funext i; rw [biases, biases, ih]
+  | swap x y l => funext i; simp only [biases]; ring
+  | trans _ _ ih ih' => exact ih.trans ih'
+
+theorem lattice_empty : lattice (n:=0) (fun _ => 1) = biases [] := by
+  funext i
+  simp only [lattice, biases]
+  split_ifs <;> first | omega | rfl
+
+theorem lattice_of_list (l : List ℝ) (h : valid l) :
+    ∃ q, Count l.length q ∧ lattice q = biases l := by
+  induction l with
+  | nil => exact ⟨_, Count.empty, lattice_empty⟩
+  | cons a l ih =>
+    obtain ⟨ha,h⟩ := valid_cons.mp h
+    obtain ⟨q,hq,he⟩ := ih h
+    exact ⟨_, hq.next ha, by funext i; rw [lattice_step, he, biases]⟩
+
+theorem list_of_count {q : Fin (n+1) → ℝ} (hq : Count n q) :
+    ∃ l, valid l ∧ l.length = n ∧ lattice q = biases l := by
+  induction hq with
+  | empty => exact ⟨[], by simp [valid], rfl, lattice_empty⟩
+  | @next n q h a ha ih =>
+    obtain ⟨l,hl,hlen,he⟩ := ih
+    exact ⟨a::l,valid_cons.mpr ⟨ha,hl⟩,by simp [hlen], by funext i; rw [lattice_step, he, biases]⟩
+
+def listEntropy (l : List ℝ) :=
+  ∑ i ∈ range (l.length+1), -(biases l i * log (biases l i))
+
+theorem listEntropy_eq {l : List ℝ} {q : Fin (n+1) → ℝ} (hlen : l.length = n)
+    (he : lattice q = biases l) : listEntropy l = entropy q := by
+  unfold listEntropy entropy
+  rw [hlen, ← he, ← Fin.sum_univ_eq_sum_range
+    (fun i => -(lattice q i * log (lattice q i)))]
+  simp only [lattice_val]
+
+theorem listEntropy_perm {l k : List ℝ} (h : List.Perm l k) : listEntropy l = listEntropy k := by
+  unfold listEntropy
+  rw [h.length_eq, biases_perm h]
+
+theorem list_transfer {l : List ℝ} (hl : valid l)
+    {a b x y : ℝ} (ha : a ∈ Set.Icc (0 : ℝ) 1) (hb : b ∈ Set.Icc (0 : ℝ) 1)
+    (hx : x ∈ Set.Ioo (0 : ℝ) 1) (hy : y ∈ Set.Ioo (0 : ℝ) 1)
+    (hs : a+b = x+y) (hd : a*b ≤ x*y) :
+    listEntropy (a::b::l) ≤ listEntropy (x::y::l) := by
+  obtain ⟨q,hq,he⟩ := lattice_of_list l hl
+  have e (c d : ℝ) :
+      listEntropy (c::d::l) = entropy (step (step q d) c) := by
+    apply listEntropy_eq rfl
+    funext i
+    simp only [lattice_step, he, biases]
+  rw [e, e]
+  exact pair_transfer hq hb ha hy hx (by linarith) (by nlinarith)
+
+theorem balance_head {a m : ℝ} {l : List ℝ}
+    (hm : (a::l).sum = ((a::l).length:ℝ) * m) (hne : a ≠ m) :
+    ∃ b ∈ l, (a < m ∧ m < b) ∨ (b < m ∧ m < a) := by
+  simp only [List.sum_cons, List.length_cons, Nat.cast_add, Nat.cast_one] at hm
+  rcases lt_or_gt_of_ne hne with h|h
+  · apply Classical.byContradiction
+    intro h'
+    have hh : ∀ b ∈ l, b ≤ m := fun b hb => le_of_not_gt fun hmb =>
+      h' ⟨b,hb,Or.inl ⟨h,hmb⟩⟩
+    have hu := List.sum_le_card_nsmul l m hh
+    rw [nsmul_eq_mul] at hu
+    linarith
+  · apply Classical.byContradiction
+    intro h'
+    have hh : ∀ b ∈ l, m ≤ b := fun b hb => le_of_not_gt fun hbm =>
+      h' ⟨b,hb,Or.inr ⟨hbm,h⟩⟩
+    have hu := List.card_nsmul_le_sum l m hh
+    rw [nsmul_eq_mul] at hu
+    linarith
+
+/-- Fix one coordinate at the mean on each step. No compactness or
+limiting argument is needed, even when the old biases lie on the boundary. -/
+theorem equalize (k : ℕ) (m : ℝ) (l front : List ℝ)
+    (hl : valid l) (hf : valid front) (hsize : l.length = k) (hsum : l.sum = (k:ℝ)*m) :
+    listEntropy (l++front) ≤ listEntropy (List.replicate k m ++ front) := by
+  classical
+  induction k generalizing l front with
+  | zero =>
+    have he := List.eq_nil_of_length_eq_zero hsize
+    simp [he]
+  | succ k ih =>
+    cases l with
+    | nil => simp at hsize
+    | cons a l =>
+      have ha := (valid_cons.mp hl).1
+      have hv := (valid_cons.mp hl).2
+      have he : (a::l).sum = ((a::l).length:ℝ)*m := by rw [hsize,hsum]
+      simp only [List.length_cons, Nat.succ.injEq] at hsize
+      simp only [List.sum_cons, Nat.cast_succ] at hsum
+      rw [List.replicate_succ', List.append_assoc, List.singleton_append]
+      by_cases h : a = m
+      · subst a
+        apply le_trans (le_of_eq (listEntropy_perm List.perm_middle.symm))
+        exact ih l (m::front) hv (valid_cons.mpr ⟨ha,hf⟩) hsize (by linarith)
+      obtain ⟨b,hb,hord⟩ := balance_head he h
+      let rest := l.erase b
+      have perm : List.Perm l (b::rest) := List.perm_cons_erase hb
+      have hb' := hv b hb
+      have hr := (valid_cons.mp (valid_perm perm hv)).2
+      have hlen : (b::rest).length = k := perm.length_eq.symm.trans hsize
+      have hm : m ∈ Set.Ioo (0:ℝ) 1 := by
+        rcases hord with ⟨h1,h2⟩|⟨h1,h2⟩ <;> constructor <;>
+          linarith [ha.1,ha.2,hb'.1,hb'.2]
+      let z := a+b-m
+      have hz : z ∈ Set.Ioo (0:ℝ) 1 := by
+        dsimp [z]
+        rcases hord with ⟨h1,h2⟩|⟨h1,h2⟩ <;> constructor <;>
+          linarith [ha.1,ha.2,hb'.1,hb'.2]
+      have hprod : a*b ≤ m*z := by
+        dsimp [z]
+        rcases hord with ⟨h1,h2⟩|⟨h1,h2⟩ <;>
+          nlinarith [mul_nonneg (sub_nonneg.mpr h1.le) (sub_nonneg.mpr h2.le)]
+      rw [listEntropy_perm ((perm.cons a).append_right front)]
+      refine le_trans (list_transfer (valid_append.mpr ⟨hr,hf⟩) ha hb' hm hz
+        (by dsimp [z]; ring) hprod) ?_
+      have hs := perm.sum_eq
+      rw [List.sum_cons] at hs
+      have he' : (z::rest).sum = (k:ℝ)*m := by rw [List.sum_cons]; dsimp [z]; linarith
+      have hm' := Set.Ioo_subset_Icc_self hm
+      have hz' := Set.Ioo_subset_Icc_self hz
+      have hfinal := ih (z::rest) (m::front) (valid_cons.mpr ⟨hz',hr⟩)
+        (valid_cons.mpr ⟨hm',hf⟩) hlen he'
+      exact le_trans (le_of_eq (listEntropy_perm
+        (show List.Perm (m::z::(rest++front)) ((z::rest)++m::front) from
+          (List.perm_middle (l₁ := z::rest) (l₂ := front) (a:=m)).symm))) hfinal
+
+theorem lattice_biased (n : ℕ) (a : ℝ) :
+    lattice (biased n a) = biases (List.replicate n a) := by
+  induction n with
+  | zero => rw [biased_zero]; exact lattice_empty
+  | succ n ih =>
+    funext i
+    rw [biased_succ, lattice_step, List.replicate_succ, biases, ih]
+
+/-- Every Poisson-binomial count is bounded in entropy by a binomial of
+the same mean; the selected bias is the average of the original biases. -/
+theorem fixed_mean {q : Fin (n+1) → ℝ} (hq : Count n q) :
+    ∃ a ∈ Set.Icc (0:ℝ) 1, entropy q ≤ entropy (biased n a) := by
+  obtain ⟨l,hl,hlen,he⟩ := list_of_count hq
+  obtain ⟨m,hm,hmean⟩ : ∃ m ∈ Set.Icc (0:ℝ) 1, l.sum = (n:ℝ)*m := by
+    by_cases h : n = 0
+    · rw [h, List.eq_nil_of_length_eq_zero (hlen.trans h)]
+      exact ⟨0, by constructor <;> norm_num, by simp⟩
+    have hn : 0 < (n:ℝ) := by exact_mod_cast Nat.pos_of_ne_zero h
+    have h0 := List.card_nsmul_le_sum l (0:ℝ) (fun i hi => (hl i hi).1)
+    have h1 := List.sum_le_card_nsmul l (1:ℝ) (fun i hi => (hl i hi).2)
+    simp only [nsmul_eq_mul, hlen, mul_zero, mul_one] at h0 h1
+    exact ⟨l.sum/n, ⟨div_nonneg h0 hn.le, (div_le_one hn).mpr h1⟩,
+      (mul_div_cancel₀ _ hn.ne').symm⟩
+  refine ⟨m,hm,?_⟩
+  have h := equalize n m l [] hl (by simp [valid]) hlen hmean
+  rw [List.append_nil,List.append_nil, listEntropy_eq hlen he,
+    listEntropy_eq (List.length_replicate ..) (lattice_biased n m)] at h
+  exact h
+
+#print axioms pair_transfer
+#print axioms fixed_mean
+
+/-- The fair binomial has maximum entropy among all independent coin counts.
+This is the maximum theorem, not the stronger joint concavity statement. -/
+theorem count_bound (n : ℕ) : CountBound n := by
+  intro q hq
+  obtain ⟨a,ha,h⟩ := fixed_mean hq
+  exact h.trans (biased_bound n a ha)
+
+/-- Every number of base coins and every independent W on the specified
+separated blocks, with no external entropy inequality as a hypothesis. -/
+theorem Layout.separated_max {I : Type} [Fintype I] [Nonempty I] {L : Layout I}
+    (hs : L.Separated n) :
+    IsGreatest {v : ℝ | ∃ (q : Fin (n+1) → ℝ) (p z : I → ℝ), Count n q ∧
+      (∀ i, 0 ≤ p i) ∧ (∑ i, p i = 1) ∧ (∀ i, z i ∈ Set.Icc (0 : ℝ) 1) ∧
+      v = L.outputEntropy q p z} (L.value n) :=
+  Layout.joint_max hs (count_bound n) (count_bound (n+1))
+
+#print axioms Layout.separated_max
 end
 end Research.Entropy
 

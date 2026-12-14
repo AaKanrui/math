@@ -24,6 +24,6 @@ To check just one file, for example:
 
     lake env lean WeightedJohnson/Proof.lean
 
-Verified with Lean 4.19.0 in the current layout. `Audit.lean` checked 836 project theorems and found no axioms beyond `propext`, `Classical.choice`, and `Quot.sound`.
+Verified with Lean 4.19.0 in the current layout. `Audit.lean` checked 927 project theorems and found no axioms beyond `propext`, `Classical.choice`, and `Quot.sound`.
 
-現在の構成で Lean 4.19.0 のビルドを確認済みです。`Audit.lean` で836件の定理を検査し、`propext`、`Classical.choice`、`Quot.sound` 以外の公理への依存はありませんでした。
+現在の構成で Lean 4.19.0 のビルドを確認済みです。`Audit.lean` で927件の定理を検査し、`propext`、`Classical.choice`、`Quot.sound` 以外の公理への依存はありませんでした。

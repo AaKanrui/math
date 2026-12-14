@@ -58,9 +58,57 @@ Both terms are nonnegative, so every optimizer must allocate masses exactly as i
 
 On a contiguous ternary alphabet, [Kovačević's ternary theorem](https://doi.org/10.1016/j.spl.2026.110867) allows every summand to take the interior value. The separated-block criterion here applies to larger alphabets and to noncontiguous supports.
 
+## A direct proof of the coin bound
+
+The maximum used above needs less than joint concavity. The following argument follows [Shepp and Olkin (1981), §§2–3](https://faculty.wharton.upenn.edu/wp-content/uploads/2012/04/Sum-of-idpt-bernoulli_rotated.pdf). We use a finite transfer and a tangent line instead of differentiating entropy at probability zero.
+
+### Equalize biases at a fixed mean
+
+Extend every count law $q$ by zero outside its support. It satisfies
+
+```math
+q_{i-1}q_{j+1}\le q_iq_j\qquad(i\le j).
+```
+
+This holds for a point mass. After convolution with a coin of bias $a$, substitute $(1-a)q_i+aq_{i-1}$ for $q_i$. The coefficients of $(1-a)^2$ and $a^2$ in the right side minus the left are nonnegative by induction. The mixed coefficient is $q_iq_{j-1}-q_{i-2}q_{j+1}$, also nonnegative by moving the two indices inward (once if $i=j$, twice otherwise).
+
+Now replace two biases $p,t$ by $x,y\in(0,1)$ with $p+t=x+y$ and $\delta=xy-pt\ge0$. Let $q$ be the law of the other coins, and let $P,Q$ be the full laws before and after the replacement. Expanding the two convolutions gives, for every test function $f$,
+
+```math
+\sum_j(Q_j-P_j)f(j)=\delta\sum_i q_i\bigl(f(i)+f(i+2)-2f(i+1)\bigr).
+```
+
+Wherever $q_i>0$, all three cells $Q_i,Q_{i+1},Q_{i+2}$ are positive. Also $P$ vanishes wherever $Q$ vanishes. Bound $-z\log z$ by its tangent at each positive $Q_j$. Since the masses sum to one, the constant part of the derivative cancels and
+
+```math
+H(P)-H(Q)\le\sum_{j:Q_j>0}(Q_j-P_j)\log Q_j\le0.
+```
+
+For the last inequality use the test function $\log Q$ on the support, zero elsewhere, and the cross-product inequality for $Q$.
+
+Let $m_0$ be the average bias. Unless all biases agree, pick $p<m_0<t$ and replace them by $m_0,p+t-m_0$. Both new biases are interior, and the product increases by $(m_0-p)(t-m_0)$. Set aside the coordinate now equal to $m_0$. The remaining average is unchanged. After finitely many steps the law is binomial with this same mean, and entropy has not decreased.
+
+### Why the common bias is $1/2$
+
+Once all the biases agree, the mean is still free. Write $X_j\sim\operatorname{Bin}(j,p)$ and split the success and failure terms as in [Shepp and Olkin (1981), §3, Theorem 4](https://faculty.wharton.upenn.edu/wp-content/uploads/2012/04/Sum-of-idpt-bernoulli_rotated.pdf#page=3):
+
+```math
+G_n(p)=\mathbb E\log(X_n!)-np\log p,\qquad
+H(X_n)=G_n(p)+G_n(1-p)-\log(n!).
+```
+
+It suffices to show that $G_n$ is concave. Differentiating a binomial expectation replaces $f(k)$ by $f(k+1)-f(k)$, removes one trial and multiplies by the number of trials. For $f(k)=\log(k!)$ the first difference is just $\log(k+1)$. Thus for $n\ge2$ and $0<p<1$, with $K=X_{n-2}$,
+
+```math
+G_n''(p)=-\frac np+n(n-1)\mathbb E\log\left(1+\frac1{K+1}\right)
+\le -\frac np+n(n-1)\mathbb E\frac1{K+1}\le0.
+```
+
+For the last step, multiplying the summand at $K=k$ by $(n-1)p$ turns it into $\Pr(X_{n-1}=k+1)$. These probabilities sum to at most one. The cases $n=0,1$ follow directly, and continuity includes both endpoints. Concavity now puts the average of $G_n(p)$ and $G_n(1-p)$ below or at $G_n(1/2)$.
+
 ### One base coin: an elementary alternative
 
-For $r=1$ it suffices to bound the entropy of two coins. Let $(a,b,c)$ be the probabilities of zero, one and two successes with independent biases $s,t$. Put $d=c-a=s+t-1$. Then $d^2/2-(1/2-b)=(s-t)^2/2\ge 0$. Compare this law with a binomial of parameter $1/2+d/4$, rather than with the fair binomial directly. The tangent inequality for $-x\log x$ gives
+For $r=1$ a shorter argument suffices to bound the entropy of two coins. Let $(a,b,c)$ be the probabilities of zero, one and two successes with independent biases $s,t$. Put $d=c-a=s+t-1$. Then $d^2/2-(1/2-b)=(s-t)^2/2\ge 0$. Compare this law with a binomial of parameter $1/2+d/4$, rather than with the fair binomial directly. The tangent inequality for $-x\log x$ gives
 
 ```math
 H(a,b,c)\le (2-b)\log 2-
@@ -73,9 +121,7 @@ Using $\log x\ge1-1/x$ bounds the parenthesis below by $2d^2/(4-d^2)\ge d^2/2$. 
 
 [Proof.lean](Proof.lean) represents the count of successes by `Research.Entropy.Count`: start at zero and convolve once per independent coin. A block has lower site $w_i$, mass $p_i$ and conditional upper-site probability $z_i$ (zero for a singleton). Its possible outputs are $w_i+mj$, with $0\le j\le r$ for a singleton and $0\le j\le r+1$ for a pair. `Layout.Separated` requires an equality of two such integers to force the same block. `Layout.convolution` expands the law on integers, `Layout.probability` checks its support, nonnegativity and total mass, and `Layout.decomposition` proves the entropy formula even for empty-mass blocks. The gap and equality criteria are `Research.EntropyBlocks.gap_identity` and `equality`.
 
-For fair base coins, `Research.Entropy.Layout.fixed_max` proves the maximum over every block mass and every split, for arbitrary separated layouts. `Layout.joint_max` also varies the base coins. It takes two explicit hypotheses, `CountBound r` and `CountBound (r+1)`: at each of those sizes the fair binomial maximizes the entropy of a sum of independent coins. The deduction of these bounds from Shepp–Olkin above is on paper, not an axiom in Lean.
-
-For $r=0$ and $r=1$, the hypotheses of `Layout.joint_max` are themselves proved in Lean by `count_bound_zero`, `count_bound_one` and `count_bound_two` in `Research.Entropy`. This gives the joint maximum for these two cases without using Shepp–Olkin.
+The unconditional theorem is `Research.Entropy.Layout.separated_max`. It optimizes both the coin biases and the independent input law for arbitrary $r$, assuming the stated block separation. The intermediate `Layout.joint_max` uses two count-entropy bounds. Both are discharged by `count_bound`: `pair_transfer`, `equalize` and `fixed_mean` reduce to a binomial, then `Bias.G_concave`, `Bias.split_entropy` and `biased_bound` show that the fair bias suffices. This proves the required maximum, not the stronger joint concavity theorem. The elementary two-coin argument is also checked separately as `count_bound_two`.
 
 ## Where the idea came from
 

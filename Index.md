@@ -20,9 +20,10 @@ The Tuza project has its own `lake build` and `Audit.lean` in `Tuza/`. Tuza の�
 
 ## Computer-assisted research notes / 計算機援用の研究ノート
 
+- [The Bapat–Sunder rank-two threshold](BapatSunder/README.md) · [Exact proof and reproduction / 厳密計算](BapatSunder/Exact/README.md) · Lean: [order 4](BapatSunder/Lean/OrderFour/README.md), [order 5](BapatSunder/Lean/OrderFive/README.md), [all orders ≥8](BapatSunder/Lean/OrderEightPlus/README.md)
 - [Extending the Fourier pair in dimension 14](FourierMUB14/README.md) · [（日本語）](FourierMUB14/solution.ja.md) · [Reproduce / 再現](FourierMUB14/Verification.md)
 
-The Lean commands below do not check this research note. この研究ノートは下記のLean監査の対象外です。
+These research notes are not part of the root Lean audit below. See their linked reproduction guides. 以下のリポジトリ直下の Lean 監査には含まれません。各リンク先に再現手順があります。
 
 ## Verify / 検証
 

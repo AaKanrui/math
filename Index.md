@@ -12,6 +12,12 @@
 | [Positive stability and a spectral counterexample](PositiveStability/README.md) | [English](PositiveStability/solution.en.md) [（日本語）](PositiveStability/solution.ja.md) | [Proof.lean](PositiveStability/Proof.lean) |
 | [Log-concavity of tree independence polynomials](TreeLogConcavity/README.md) | [English](TreeLogConcavity/solution.en.md) [（日本語）](TreeLogConcavity/solution.ja.md) | [Proof.lean](TreeLogConcavity/Proof.lean) |
 
+## Computer-assisted research notes / 計算機援用の研究ノート
+
+- [Extending the Fourier pair in dimension 14](FourierMUB14/README.md) · [（日本語）](FourierMUB14/solution.ja.md) · [Reproduce / 再現](FourierMUB14/Verification.md)
+
+The Lean commands below do not check this research note. この研究ノートは下記のLean監査の対象外です。
+
 ## Verify / 検証
 
 Install [Lean via elan](https://lean-lang.org/install/manual/), then run from this directory:
